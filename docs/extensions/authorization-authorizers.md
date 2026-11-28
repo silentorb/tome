@@ -1,5 +1,7 @@
 # Authorization authorizers (Denial)
 
+> **Contract (Core Tome):** the authorizer model (deny by default, query + modification decisions, built-in ids, modification families) is specified in tome-spec [model/access.md](../../../tome-spec/docs/model/access.md). This doc covers the TS extension API.
+
 Denial is the first authorization subdomain ([multi-user.md](../features/multi-user.md) phases 3a–3b). Filtering and probing come later.
 
 Contracts live in `tome-interfaces/authorization`.

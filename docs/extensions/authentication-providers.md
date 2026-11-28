@@ -1,5 +1,7 @@
 # Authentication providers
 
+> **Contract (Core Tome):** principals, identity sessions and identity-provider bindings are specified in tome-spec [model/access.md](../../../tome-spec/docs/model/access.md). Sign-in flows (`/api/auth/*`) belong to the authentication provider and aren't Core routes. This doc covers the TS extension API.
+
 Integration contracts for **authentication-provider** extension components live in `tome-interfaces/authentication`.
 
 | Subpath | Role |

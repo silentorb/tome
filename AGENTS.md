@@ -4,6 +4,15 @@
 
 **tome** holds domain-agnostic packages for git-tracked design graphs. Domain-specific node IDs, navigation, and workspace identity belong in each project's `content/model/corpus.json` — not in package source.
 
+## Core Tome and Doc Tome
+
+TS tome implements two layers (working titles):
+
+- **Core Tome**: the graph data model, storage, ontology, corpora, querying, access, server config and Core HTTP API. Its **language-neutral contract is [tome-spec](../tome-spec/AGENTS.md)** (model / interface / architecture). Core feature docs in `docs/features/` keep only TS notes.
+- **Doc Tome**: the documentation system and editor on top: pages, views, page blocks, body semantics, dynamic properties, sequencing, static site, editor routes. Specified by this repo's feature docs.
+
+**Core contract changes update tome-spec in the same change.** That means storage format, Core model-file fields, server config/env, and Core HTTP routes. Doc Tome must not change the meaning of Core fields, and Doc payloads go on Doc routes, not Core routes. Known TS deviations from tome-spec are listed in [`docs/features/web-api-design.md`](./docs/features/web-api-design.md).
+
 The complete workspace package inventory (roles table + dependency diagram) lives in [`packages/README.md`](./packages/README.md). Each package has a brief **`README.md`** (context) and **`AGENTS.md`** (how to work in the package).
 
 ## Project context
@@ -59,7 +68,7 @@ Root `package.json` workspaces also include `../imp-ts/packages/*` so `tome-quer
 
 ## Compatibility
 
-**Responsible prototyping:** external-facing contract changes default to dual-support (new + legacy for a few versions) with an entry in the legacy registry. Ask the user only when dual-support is costly or unclear. Full policy and registry: [`docs/features/compatibility.md`](./docs/features/compatibility.md).
+**Responsible prototyping:** external-facing contract changes default to dual-support (new + legacy for a few versions) with an entry in the legacy registry. Ask the user only when dual-support is costly or unclear. Core-surface policy and registry: [tome-spec `interface/compatibility.md`](../tome-spec/docs/interface/compatibility.md). Doc/TS-surface registry: [`docs/features/compatibility.md`](./docs/features/compatibility.md).
 
 ## Versioning
 
