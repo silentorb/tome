@@ -47,7 +47,7 @@ Block `data` JSON (in `json {type="spatial-graph"}` fence):
 | `svg.scale` | `1` | Export scale |
 | `svg.bg` | (none) | Optional background color |
 
-Hosting page node is the `is_a` type table scope.
+Hosting page node is the is-a type table scope.
 
 ## Workspace configuration
 

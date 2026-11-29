@@ -1,6 +1,6 @@
 # Dynamic property specifications
 
-Authoritative logic for **dynamic table view columns** — computed at read time from the property graph, not stored on `IS_A` relationship properties.
+Authoritative logic for **dynamic table view columns** — computed at read time from the property graph, not stored on is-a relationship properties.
 
 When adding or changing a dynamic property:
 
@@ -45,7 +45,7 @@ Copy when authoring a new field:
 
 ## Replaces legacy field
 
-(If any — legacy computed column key on `IS_A` relationship properties.)
+(If any — legacy computed column key on is-a relationship properties.)
 
 ## Worked example
 

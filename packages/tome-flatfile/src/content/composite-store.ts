@@ -19,6 +19,7 @@ import {
   normalizeRelationshipTypeId,
   type RelationshipTypesFile,
 } from "./relationship-types-file";
+import { isCoreRelationshipTypeId } from "./core-ontology";
 import { emptyDynamicPropertiesFile } from "./dynamic-properties-file";
 import { emptyViewsFile } from "./views-file";
 import { emptyTableSchemasFile } from "./table-schemas-file";
@@ -127,6 +128,8 @@ export class CompositeStore implements TomeDataStore {
     for (const store of this.stores) {
       const file = store.readRelationshipTypesFile();
       for (const [relationshipTypeId, def] of Object.entries(file.relationshipTypes)) {
+        // Core ontology entries are built in and identical in every corpus view.
+        if (isCoreRelationshipTypeId(relationshipTypeId)) continue;
         const serialized = JSON.stringify(def);
         const prior = seenRelationshipTypes.get(relationshipTypeId);
         if (prior && prior.def !== serialized) {

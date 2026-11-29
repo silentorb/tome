@@ -13,6 +13,7 @@ import {
   seedTestTableSchema,
   TEST_MEMBER_OF_RELATIONSHIP_TYPE_ID,
   TEST_ORDERED_MEMBER_OF_RELATIONSHIP_TYPE_ID,
+  TEST_IS_A_RELATIONSHIP_TYPE_ID,
 } from "../src/content/test-helpers";
 import {
   projectionTypeForEndpoint,
@@ -153,8 +154,9 @@ describe("relationship-link-mutations", async () => {
 
     const view = await getDatabaseViewDetail(ctx.cache, setId, undefined, ctx.store.contentDir);
     expect(view?.rows.some((row) => row.nodeId === memberId)).toBe(true);
+    // A declared type table resolves to core is-a; the stored edge is ordered membership.
     expect(view?.memberSidePerspective).toBe(
-      projectionTypeForEndpoint(TEST_MEMBER_OF_RELATIONSHIP_TYPE_ID, 1),
+      projectionTypeForEndpoint(TEST_IS_A_RELATIONSHIP_TYPE_ID, 1),
     );
 
     expect(

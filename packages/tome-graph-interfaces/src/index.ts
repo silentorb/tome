@@ -241,3 +241,14 @@ export type {
 
 export type { OntologyFile, OntologyTypeKey } from "./ontology-file";
 export { ONTOLOGY_FILE_VERSION } from "./ontology-file";
+
+export {
+  CORE_IS_A_TYPE_ID,
+  CORE_IS_A_ROLE_IDS,
+  CORE_MEMBERSHIP_TYPE_ID,
+  CORE_MEMBERSHIP_ROLE_IDS,
+  CORE_TYPE_NODE_ID,
+  CORE_IS_A_TYPE_TO_KIND_PROJECTION,
+  CORE_IS_A_KIND_TO_TYPE_PROJECTION,
+  isCoreRelationshipTypeId,
+} from "./core-ontology";

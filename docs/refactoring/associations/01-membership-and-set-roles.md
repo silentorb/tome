@@ -1,6 +1,8 @@
 # B1 — Set membership and set node roles
 
 > **Terminology (historical):** This inventory uses older “association” / composite naming. The preferred term is **relationship type** (registry definition: ULID + perspectives + traits + endpoints). On-disk files may still use `associations.json` / key `associations`.
+>
+> **Superseded for typing:** typing now uses the built-in core **is-a** relationship, and generic membership is core containment only. See [features/ontology.md § Core ontology](../../features/ontology.md#core-ontology) and [features/sets.md](../../features/sets.md).
 
 
 ## What it does

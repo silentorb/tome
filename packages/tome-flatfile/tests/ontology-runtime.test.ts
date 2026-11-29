@@ -12,6 +12,8 @@ function storedImpFile(graph: ImpGraph): Properties[string] {
   } as unknown as Properties[string];
 }
 import {
+  CORE_IS_A_TYPE_ID,
+  CORE_MEMBERSHIP_TYPE_ID,
   ContentStore,
   contentHasAuthorizationModelType,
   discoverAuthorizationModelInstanceIds,
@@ -223,8 +225,11 @@ describe("node ontology runtime overlay", () => {
       "utf-8",
     );
     const runtime = loadRelationshipRuntimeFromContent(contentDir);
-    expect(runtime.predicates.size).toBe(1);
+    // Corpus type plus the two built-in core types (is-a, membership).
+    expect(runtime.predicates.size).toBe(3);
     expect(runtime.predicates.has(SET_TYPE)).toBe(true);
+    expect(runtime.predicates.has(CORE_IS_A_TYPE_ID)).toBe(true);
+    expect(runtime.predicates.has(CORE_MEMBERSHIP_TYPE_ID)).toBe(true);
   });
 
   test("discovers Authorization Model instances from types.authorizationModel", () => {

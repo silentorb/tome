@@ -47,6 +47,7 @@ import {
   type RelationshipEntry,
 } from "tome-flatfile";
 import { relationshipId } from "tome-sqlite";
+import { CORE_IS_A_TYPE_ID, CORE_MEMBERSHIP_TYPE_ID } from "tome-graph-interfaces";
 
 /** Test workspace ids — match committed content/model/corpus.json. */
 export const TEST_HOME_NODE_ID = "00000000000000000000000005";
@@ -54,8 +55,13 @@ export const TEST_ARCHIVE_NODE_ID = "00000000000000000000000002";
 export const TEST_GRAPH_ANCHOR_NODE_ID = "0000000000000000000000002V";
 export const TEST_STATIC_SITE_HOME_NODE_ID = "0000000000000000000000000Y";
 
-/** Stable ULID association ids for common test set relationship types. */
-export const TEST_MEMBER_OF_RELATIONSHIP_TYPE_ID = "000000000000000000000000A1";
+/**
+ * Stable ULID association ids for common test set relationship types. Plain membership is
+ * the core ontology's canonical membership type (built in; never written to the fixture).
+ */
+export const TEST_MEMBER_OF_RELATIONSHIP_TYPE_ID = CORE_MEMBERSHIP_TYPE_ID;
+/** Core is-a (typing). Type at index 0, kind at index 1. */
+export const TEST_IS_A_RELATIONSHIP_TYPE_ID = CORE_IS_A_TYPE_ID;
 export const TEST_ORDERED_MEMBER_OF_RELATIONSHIP_TYPE_ID = "000000000000000000000000A2";
 export const TEST_SCENES_PRODUCT_RELATIONSHIP_TYPE_ID = "000000000000000000000000A3";
 export const TEST_SCENES_PART_RELATIONSHIP_TYPE_ID = "000000000000000000000000A4";

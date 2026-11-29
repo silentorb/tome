@@ -31,11 +31,14 @@ import {
   type RelationshipTypesFile,
 } from "./content/relationship-types-file";
 import { resolveContentPath } from "./content/paths";
+import { CORE_IS_A_TYPE_ID, CORE_MEMBERSHIP_TYPE_ID } from "./content/core-ontology";
 import {
   loadRelationshipRuntimeFromContent,
   loadRelationshipTypesFromContent,
 } from "./relationship-types/load";
 import { loadViewsFromContent } from "./views/load";
+import { hasTableSchemaEntry } from "./table-schemas/load";
+import { loadOntologyFileFromContent } from "./ontology/load";
 
 export {
   SET_TRAIT,
@@ -248,22 +251,20 @@ export function setRoleProjectionTypesForComposite(
 }
 
 /**
- * When a node has no views declaring a set relationship type, use the sole
- * plain (non-ordered) set-trait composite, else the sole set-trait composite.
+ * A node that is a type for set-type resolution: a `table-schemas.json` key, or an
+ * ontology role type table named in `ontology.json`.
  */
-function soleSetCompositeFallback(runtime: RelationshipRuntime): string {
-  const setComposites = runtimeTypesWithTrait(runtime, SET_TRAIT);
-  const plain = setComposites.filter(
-    (composite) => !runtimeHasTrait(runtime, { predicateId: composite }, ORDERED_TRAIT),
-  );
-  if (plain.length === 1) return plain[0]!;
-  if (setComposites.length === 1) return setComposites[0]!;
-  throw new Error(
-    "No set relationship type context: add a set-side relationship type in views.json for this node, or register a single set-trait relationship type",
-  );
+export function isDeclaredTypeNode(nodeId: string, contentDir?: string): boolean {
+  const dir = contentDir ?? resolveContentPath();
+  if (hasTableSchemaEntry(dir, nodeId)) return true;
+  const types = loadOntologyFileFromContent(dir).types;
+  return Object.values(types).some((id) => id === nodeId);
 }
 
-/** Resolve the set-trait relationship type id for a set node from views.json or sole fallback. */
+/**
+ * Resolve the set-trait relationship type id for a set node: views.json first; with no
+ * view context, declared type nodes use core is-a and every other set uses core membership.
+ */
 export function setRoleRelationshipTypeForNode(
   nodeId: string,
   contentDir?: string,
@@ -281,7 +282,12 @@ export function setRoleRelationshipTypeForNode(
   if (fromViews.size > 0) {
     return [...fromViews][0]!;
   }
-  return soleSetCompositeFallback(runtime);
+  return isDeclaredTypeNode(nodeId, dir) ? CORE_IS_A_TYPE_ID : CORE_MEMBERSHIP_TYPE_ID;
+}
+
+/** True for the core is-a relationship type (typing, not containment). */
+export function isIsARelationshipType(relationshipTypeId: string): boolean {
+  return normalizeRelationshipTypeId(relationshipTypeId) === CORE_IS_A_TYPE_ID;
 }
 
 /** Parent/set and child/member projection types for a set node. */

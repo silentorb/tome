@@ -6,7 +6,7 @@ import {
   seedTestNode,
   seedTestTableSchema,
   TEST_HOME_NODE_ID,
-  TEST_MEMBER_OF_RELATIONSHIP_TYPE_ID,
+  TEST_IS_A_RELATIONSHIP_TYPE_ID,
   projectionTypeForEndpoint,
 } from "tome-db/content/test-helpers";
 import { registerBidirectionalType } from "tome-db/content";
@@ -82,7 +82,7 @@ describe("node create API", async () => {
     expect(rel).not.toBeNull();
   });
 
-  test("POST database rows creates IS_A membership", async () => {
+  test("POST database rows types the new row with core is-a", async () => {
     const res = await api.handler(
       new Request(`http://127.0.0.1/api/databases/${databaseId}/rows`, {
         method: "POST",
@@ -95,7 +95,7 @@ describe("node create API", async () => {
     const rel = fixture.ctx.store.findRelationship(
       payload.node.id,
       databaseId,
-      TEST_MEMBER_OF_RELATIONSHIP_TYPE_ID,
+      TEST_IS_A_RELATIONSHIP_TYPE_ID,
     );
     expect(rel).not.toBeNull();
   });

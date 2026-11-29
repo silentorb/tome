@@ -6,7 +6,7 @@
 >
 > This doc covers the TypeScript helpers and the Doc Tome presentation of sets.
 
-There is **no `membershipComposite` field** on `table-schemas.json`. Which set relationship type applies to a node comes from caller context, which in Doc Tome is usually `views.json` (`setRoleRelationshipTypeForNode`), with the corpus's sole set-trait type as the fallback.
+There is **no `membershipComposite` field** on `table-schemas.json`. Which set relationship type applies to a node comes from caller context, which in Doc Tome is usually `views.json` (`setRoleRelationshipTypeForNode`). With no view, a declared type node uses core **is-a** and every other set uses core **membership** ([ontology.md § Core ontology](./ontology.md#core-ontology)).
 
 ## When to read this
 
@@ -20,8 +20,8 @@ There is **no `membershipComposite` field** on `table-schemas.json`. Which set r
 
 Resolution order:
 1. Set relationship types from `views.json` for that `nodeId`; the first match wins.
-2. Otherwise, the sole plain (non-ordered) set-trait type, then the sole set-trait type.
-3. Otherwise, throw.
+2. Otherwise, a declared type node (`isDeclaredTypeNode`: a `table-schemas.json` key or an `ontology.json` `types.*` hub) resolves to core is-a.
+3. Otherwise, core membership.
 
 Callers (database views, ordered collections, archive, node create) use these helpers, or an explicit type from a view payload. They never invent slug ids.
 
@@ -37,6 +37,10 @@ Ordered tables auto-stamp `order` when it's missing (`ordered-relationships.ts`)
 
 **Plain-hub unlink.** `listSetMemberRowConnections` lists members from every set-trait type, while a view payload's `memberSidePerspective` is the view-resolved type. Unlink and move still find and delete whichever set-trait relationship connects the pair.
 
+**One row per member.** When a member is joined by several set-trait edges (a bare is-a beside an ordered edge, or legacy membership beside is-a), the set's resolved relationship type wins. `listSetMemberRowConnections` and the SQL membership CTE (`listSetMemberProjectionPairs(dir, setId)`) both rank it first.
+
+**Tables vs types.** `isTypeTableNode` decides whether a node gets a Members table: a declared type node, or any set with members. Type identity is narrower (`typeIdsForInstance`: is-a closure + predicate scopes + legacy membership into declared type nodes), so archive and other plain sets list members without being their type.
+
 **Predicate-scoped hubs** follow tome-spec ([§ Predicate-scoped type tables](../../../tome-spec/docs/model/sets-and-type-tables.md#predicate-scoped-type-tables)). `isMemberOfTypeTable` and `typeIdsForInstance` implement predicate-only membership. Creating a row for a `hosts_projection` filter (for example Inspirations) requires a first target and writes the defining edge with the create.
 
 ## Node page sections (Doc Tome)
@@ -50,7 +54,14 @@ Set pages don't show the auto-generated inverse relation section; listing there 
 
 ## Migration
 
-The historical migrations are complete for current corpora: `is_a` → `member_of`, tuple reordering, and archive moved off peer `includes`. New projects register their own set-trait types.
+Typing is moving from generic membership onto the core **is-a** relationship (compat `set-membership-typing`). Run `bun packages/tome-db/scripts/migrate-membership-typing-to-is-a.ts [--dry-run] <contentDir>`:
+- plain membership into a type table becomes is-a;
+- ordered membership keeps its edge (order + scalars) and gains a bare is-a until ordering moves to a story relationship;
+- corpus-local plain set types become core membership;
+- views on type tables switch to is-a;
+- redundant registry entries are dropped.
+
+History: corpora earlier migrated `is_a` → `member_of` (generic membership); that over-broadened typing, which is why typing now has its own core relationship again. New projects need no set-trait types of their own.
 
 ## Implementation pointers
 

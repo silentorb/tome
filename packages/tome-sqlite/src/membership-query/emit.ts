@@ -15,20 +15,21 @@ export function buildMembershipCte(
 ): MembershipCte | null {
   const unionParts: string[] = [];
   const unionParams: SqlParam[] = [];
-  for (const pair of pairs) {
+  // Earlier pairs win per member (callers list the set's resolved relationship type first).
+  for (const [pairRank, pair] of pairs.entries()) {
     const setProjection = pair.setProjection?.trim();
     const memberProjection = pair.memberProjection?.trim();
     if (!setProjection || !memberProjection) continue;
     unionParts.push(
       `SELECT rp.id, rp.record_id, rp.target_node_id AS member_id, rp.source_node_id AS set_id,
-              rp.type, rp.ordinal, rp."order", rp.priority, 0 AS side_rank
+              rp.type, rp.ordinal, rp."order", rp.priority, ${pairRank} AS pair_rank, 0 AS side_rank
        FROM relationship_projections rp
        WHERE rp.source_node_id = ? AND rp.type = ?`,
     );
     unionParams.push(setId, setProjection);
     unionParts.push(
       `SELECT rp.id, rp.record_id, rp.source_node_id AS member_id, rp.target_node_id AS set_id,
-              rp.type, rp.ordinal, rp."order", rp.priority, 1 AS side_rank
+              rp.type, rp.ordinal, rp."order", rp.priority, ${pairRank} AS pair_rank, 1 AS side_rank
        FROM relationship_projections rp
        WHERE rp.target_node_id = ? AND rp.type = ?`,
     );
@@ -43,7 +44,7 @@ export function buildMembershipCte(
       ),
       ranked AS (
         SELECT *,
-          ROW_NUMBER() OVER (PARTITION BY member_id ORDER BY side_rank ASC, id ASC) AS rn
+          ROW_NUMBER() OVER (PARTITION BY member_id ORDER BY pair_rank ASC, side_rank ASC, id ASC) AS rn
         FROM membership
       ),
       members AS (

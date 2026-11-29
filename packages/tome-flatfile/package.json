@@ -19,7 +19,8 @@
     "./relationship-types-file": "./src/content/relationship-types-file.ts",
     "./migrations/relationships-to-shards": "./src/migrations/relationships-to-shards.ts",
     "./migrations/content-data-archive-layout": "./src/migrations/content-data-archive-layout.ts",
-    "./migrations/relationship-order": "./src/migrations/relationship-order.ts"
+    "./migrations/relationship-order": "./src/migrations/relationship-order.ts",
+    "./migrations/membership-typing-to-is-a": "./src/migrations/membership-typing-to-is-a.ts"
   },
   "scripts": {
     "test": "bun test tests",

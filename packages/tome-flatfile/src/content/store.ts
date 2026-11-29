@@ -35,6 +35,7 @@ import {
   normalizeRelationshipTypeId,
   parseRelationshipTypesFile,
   serializeRelationshipTypesFile,
+  withCoreRelationshipTypes,
 } from "./relationship-types-file";
 import { LinkResolutionError, resolveRelationshipTypeIdForLink } from "./resolve-composite-for-link";
 import {
@@ -554,13 +555,14 @@ export class ContentStore implements TomeDataStore {
     return deleted;
   }
 
+  /** Corpus registry with the built-in core ontology applied (core wins). */
   readRelationshipTypesFile(): RelationshipTypesFile {
     const path = relationshipTypesFilePath(this.contentDir);
     try {
-      return parseRelationshipTypesFile(readFileSync(path, "utf-8"));
+      return withCoreRelationshipTypes(parseRelationshipTypesFile(readFileSync(path, "utf-8")));
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-        return emptyRelationshipTypesFile();
+        return withCoreRelationshipTypes(emptyRelationshipTypesFile());
       }
       throw err;
     }

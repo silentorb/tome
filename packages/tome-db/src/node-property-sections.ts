@@ -4,7 +4,7 @@ import {
   listRelationshipsFromSource,
   readStoreGetNode,
 } from "./graph-store/relationship-read";
-import { typeIdsForInstance } from "./node-capabilities";
+import { nearestTypeIdsForInstance } from "./node-capabilities";
 import { loadTableSchemaForDatabase } from "./database-column-defs";
 import {
   columnStorage,
@@ -55,7 +55,7 @@ export async function buildPropertyFieldSections(
   contentDir?: string,
 ): Promise<PropertyFieldSection[]> {
   const dir = contentDir ?? resolveContentPath();
-  const typeIds = await typeIdsForInstance(db, nodeId, dir);
+  const typeIds = await nearestTypeIdsForInstance(db, nodeId, dir);
   if (typeIds.length === 0) return [];
 
   const node = await readStoreGetNode(db, nodeId);

@@ -186,7 +186,10 @@ export {
 export {
   graphGroupForNode,
   graphLabelsForNode,
+  hasSetMembers,
+  hasTypeInstances,
   isTypeTableNode,
+  nearestTypeIdsForInstance,
   primaryTypeTitleForInstance,
   typeIdsForInstance,
   typeTableMarkerProperties,

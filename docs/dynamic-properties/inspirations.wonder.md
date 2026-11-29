@@ -33,7 +33,7 @@ This replaces the legacy rollup chain that summed Features **Wonderland count** 
 
 | Role | Pattern |
 | --- | --- |
-| Inspiration row | `(inspiration)-[:IS_A]->(Inspirations DB)` |
+| Inspiration row | `(inspiration)-[:is-a]->(Inspirations DB)` |
 | Feature link | `(inspiration)-[:FEATURES]->(feature)` |
 | Theme association | `(feature)-[:THEME]->(Wonderland page)` |
 | Wonderland page id | `3cbc40d2ba2a4c76b4b9dc370452fcfe` |
@@ -43,7 +43,7 @@ Theme relationships are created by `scripts/migrate-theme-edges.ts` from legacy 
 
 ## Replaces legacy field
 
-- Inspirations legacy rollup **Wonder** (`wonder` on `IS_A` relationship properties)
+- Inspirations legacy rollup **Wonder** (`wonder` on is-a relationship properties)
 - Features workaround **Wonderland count** (`wonderland_count`) — no longer needed for this calculation
 
 ## Worked example

@@ -18,6 +18,7 @@ import { serializeRelationshipTypesFile } from "tome-flatfile";
 import { invalidateRelationshipTypesCache } from "tome-flatfile";
 import { invalidateSchemaCache } from "tome-flatfile";
 import { invalidateTableSchemasCache } from "tome-flatfile";
+import { CORE_IS_A_TYPE_ID } from "tome-graph-interfaces";
 
 describe("database-view", () => {
   const dir = mkdtempSync(join(tmpdir(), "tome-db-view-"));
@@ -208,7 +209,7 @@ describe("database-view", () => {
     expect(detail?.rows[0]?.cells.plot_is_driven_by_mc_desire).toBe("True");
   });
 
-  test("exposes set membership perspectives from a non-conventional composite", async () => {
+  test("type table resolves to core is-a and still lists legacy members of a corpus set type", async () => {
     const databaseId = "FFFFFFFFFFFFFFFFFFFFFFFFFF";
     writeFileSync(
       relationshipTypesFilePath(contentDir),
@@ -232,9 +233,11 @@ describe("database-view", () => {
     db.upsertRelationship("member1", databaseId, projectionTypeForEndpoint("000000000000000000000000B6", 1), { row_index: 0 });
 
     const detail = await getDatabaseViewDetail(cache, databaseId, undefined, contentDir);
+    // No view context: a declared type table resolves to core is-a. The legacy membership
+    // edge of the corpus set type still lists (compat `set-membership-typing`).
     expect(detail).toMatchObject({
-      viewRelationshipType: "000000000000000000000000B6",
-      memberSidePerspective: projectionTypeForEndpoint("000000000000000000000000B6", 1),
+      viewRelationshipType: CORE_IS_A_TYPE_ID,
+      memberSidePerspective: projectionTypeForEndpoint(CORE_IS_A_TYPE_ID, 1),
       rows: [{ nodeId: "member1", name: "Member one" }],
     });
 

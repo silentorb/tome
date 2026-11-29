@@ -11,8 +11,9 @@ import { loadTableSchemaForDatabase } from "./database-column-defs";
 import { storedScalarColumns } from "tome-flatfile";
 import { resolveContentPath } from "tome-flatfile";
 import { loadRelationshipTypesFromContent } from "tome-flatfile";
-import { memberSideProjectionTypes } from "tome-flatfile";
+import { archiveNodeId, isDeclaredTypeNode, memberSideProjectionTypes } from "tome-flatfile";
 import type { Relationship } from "tome-graph-interfaces";
+import { CORE_IS_A_KIND_TO_TYPE_PROJECTION } from "tome-graph-interfaces";
 import {
   coalescePriorityValue,
   enrichColumnDef,
@@ -128,14 +129,35 @@ export async function buildPropertiesSection(
 ): Promise<PropertiesSection | null> {
   const dir = contentDir ?? resolveContentPath();
   const registry = loadRelationshipTypesFromContent(dir);
-  // v1: first type membership connection when a node belongs to multiple types.
+  // v1: first typing connection when a node has several types. is-a first, then legacy
+  // set membership into a declared type node; plain containment (archive, …) never types.
   let setRowEdge: Relationship | null = null;
-  for (const type of memberSideProjectionTypes(registry)) {
-    const connections = await listRelationshipsFromSource(db, nodeId, type);
-    if (connections.length > 0) {
-      setRowEdge = connections[0]!;
-      break;
+  const isAConnections = await listRelationshipsFromSource(
+    db,
+    nodeId,
+    CORE_IS_A_KIND_TO_TYPE_PROJECTION,
+  );
+  if (isAConnections.length > 0) setRowEdge = isAConnections[0]!;
+  if (!setRowEdge) {
+    // Legacy: declared type nodes first, then any other set except the archive hub.
+    let archiveId: string | null = null;
+    try {
+      archiveId = archiveNodeId(dir);
+    } catch {
+      archiveId = null;
     }
+    let fallback: Relationship | null = null;
+    for (const type of memberSideProjectionTypes(registry)) {
+      if (type === CORE_IS_A_KIND_TO_TYPE_PROJECTION) continue;
+      const connections = await listRelationshipsFromSource(db, nodeId, type);
+      const typing = connections.find((c) => isDeclaredTypeNode(c.targetNodeId, dir));
+      if (typing) {
+        setRowEdge = typing;
+        break;
+      }
+      fallback ??= connections.find((c) => c.targetNodeId !== archiveId) ?? null;
+    }
+    setRowEdge ??= fallback;
   }
 
   // Predicate membership decides the hub; set edges are scalar carriers only.

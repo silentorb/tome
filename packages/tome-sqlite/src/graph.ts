@@ -19,6 +19,7 @@ import type {
   ComposedGroupHeaderRow,
 } from "tome-service-interfaces";
 import type { WorkspaceFile } from "tome-graph-interfaces";
+import { CORE_IS_A_TYPE_TO_KIND_PROJECTION } from "tome-graph-interfaces";
 import {
   instrumentSqliteDatabaseForProfiling,
   isProfilingEnabled,
@@ -998,13 +999,33 @@ export class GraphDatabase {
     nodeId: string,
     allowedTypeIds: readonly string[],
   ): boolean {
+    const allowed = this.expandTypesWithIsAKinds(allowedTypeIds);
     const types = this.resolveMemberPerspectives();
     for (const type of types) {
       for (const connection of this.listRelationshipsFromSource(nodeId, type)) {
-        if (allowedTypeIds.includes(connection.targetNodeId)) return true;
+        if (allowed.has(connection.targetNodeId)) return true;
       }
     }
     return false;
+  }
+
+  /**
+   * `typeIds` plus every node below them through is-a (their kinds, recursively). A node's
+   * types include T exactly when one of its direct types is in this set (core-ontology
+   * transitive type identity). Cycles terminate.
+   */
+  private expandTypesWithIsAKinds(typeIds: readonly string[]): Set<string> {
+    const seen = new Set(typeIds);
+    const queue = [...typeIds];
+    while (queue.length > 0) {
+      const typeId = queue.shift()!;
+      for (const rel of this.listRelationshipsFromSource(typeId, CORE_IS_A_TYPE_TO_KIND_PROJECTION)) {
+        if (seen.has(rel.targetNodeId)) continue;
+        seen.add(rel.targetNodeId);
+        queue.push(rel.targetNodeId);
+      }
+    }
+    return seen;
   }
 
   /**
@@ -1030,15 +1051,25 @@ export class GraphDatabase {
       if (perspectives.length === 0) {
         parts.push("AND 0");
       } else {
-        const typePlaceholders = allowedTypeIds.map(() => "?").join(", ");
+        // Direct types in the allowed set or below it through is-a (transitive typing).
+        const typeValues = allowedTypeIds.map(() => "(?)").join(", ");
         const perspectivePlaceholders = perspectives.map(() => "?").join(", ");
         parts.push(`AND EXISTS (
           SELECT 1 FROM relationship_projections rp
           WHERE rp.source_node_id = nodes.id
             AND rp.type IN (${perspectivePlaceholders})
-            AND rp.target_node_id IN (${typePlaceholders})
+            AND rp.target_node_id IN (
+              WITH RECURSIVE allowed_types(id) AS (
+                VALUES ${typeValues}
+                UNION
+                SELECT kp.target_node_id FROM relationship_projections kp
+                JOIN allowed_types ON kp.source_node_id = allowed_types.id
+                WHERE kp.type = ?
+              )
+              SELECT id FROM allowed_types
+            )
         )`);
-        params.push(...perspectives, ...allowedTypeIds);
+        params.push(...perspectives, ...allowedTypeIds, CORE_IS_A_TYPE_TO_KIND_PROJECTION);
       }
     }
 

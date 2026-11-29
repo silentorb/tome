@@ -13,11 +13,11 @@ Count of all scenes linked to a character, regardless of product scope.
 
 ## Requirement
 
-For each character row (node with `IS_A` membership in the Characters type table):
+For each character row (node with is-a membership in the Characters type table):
 
 - **Must** count outgoing relationships labeled `SCENES` from the character page to scene pages.
 - **Must** return the count as a decimal string (e.g. `"113"`).
-- **Must** override any stale value stored on the `IS_A` relationship property of the same key.
+- **Must** override any stale value stored on the is-a relationship property of the same key.
 
 ```text
 all_scene_count(character) =
@@ -29,12 +29,12 @@ all_scene_count(character) =
 | Role | Pattern |
 | --- | --- |
 | Row page | Character node |
-| Membership | `(character)-[:IS_A]->(Characters DB)` |
+| Membership | `(character)-[:is-a]->(Characters DB)` |
 | Counted relationships | `(character)-[:SCENES]->(scene)` |
 
 ## Replaces legacy field
 
-Legacy formula column **All Scene count** (`all_scene_count` on `IS_A` relationship properties). Imported snapshots are often stale.
+Legacy formula column **All Scene count** (`all_scene_count` on is-a relationship properties). Imported snapshots are often stale.
 
 ## Worked example
 

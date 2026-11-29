@@ -436,7 +436,7 @@ async function buildCustomViewDetail(
   }
 
   if (plan.backend === "sql") {
-    const projections = listSetMemberProjectionPairs(contentDir);
+    const projections = listSetMemberProjectionPairs(contentDir, databaseId);
     const relationFields = relationFieldSelectsFromColumnDefs(gateColumnDefs, contentDir);
 
     let searchHits:

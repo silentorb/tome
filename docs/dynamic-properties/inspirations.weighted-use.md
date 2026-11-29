@@ -16,7 +16,7 @@ Sum of priority weights for all Features linked to an Inspiration.
 For each inspiration row:
 
 1. Follow outgoing `FEATURES` relationships from the inspiration page to feature pages.
-2. For each feature page, read the Features database membership relationship `(feature)-[:IS_A]->(Features DB)` and its `priority` property.
+2. For each feature page, read the Features database membership relationship `(feature)-[:is-a]->(Features DB)` and its `priority` property.
 3. Map priority label to weight using `enums.priority.values` in [`content/model/schema.json`](../../content/model/schema.json) (interpreted as weights):
 
 | Priority | Weight |
@@ -32,7 +32,7 @@ For each inspiration row:
 
 ```text
 weighted_use(inspiration) =
-  sum over f in FEATURES targets of priorityWeight(feature.IS_A.priority)
+  sum over f in FEATURES targets of priorityWeight(feature.is-a.priority)
 ```
 
 `priorityWeight()` reads `enums.priority.values` from the loaded schema and treats each numeric value as a weight.
@@ -41,13 +41,13 @@ weighted_use(inspiration) =
 
 | Role | Pattern |
 | --- | --- |
-| Inspiration row | `(inspiration)-[:IS_A]->(Inspirations DB)` |
+| Inspiration row | `(inspiration)-[:is-a]->(Inspirations DB)` |
 | Feature link | `(inspiration)-[:FEATURES]->(feature)` |
-| Priority source | `(feature)-[:IS_A {priority}]->(Features DB dd0de9867cc345b898929306bdf9fc83)` |
+| Priority source | `(feature)-[:is-a {priority}]->(Features DB dd0de9867cc345b898929306bdf9fc83)` |
 
 ## Replaces legacy field
 
-Legacy rollup **Weighted Use** (`weighted_use` on `IS_A` relationship properties). No longer depends on Features **Weight** formula snapshots.
+Legacy rollup **Weighted Use** (`weighted_use` on is-a relationship properties). No longer depends on Features **Weight** formula snapshots.
 
 ## Worked example
 

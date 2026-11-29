@@ -19,7 +19,7 @@ For per-property logic, read the spec in [`docs/dynamic-properties/`](../dynamic
 ### Core model
 
 - Dynamic values **must** be computed in `tome-db` when building `DatabaseViewDetail`, before view filter/sort evaluation.
-- Dynamic values **must** override stale `IS_A` relationship properties when column keys match.
+- Dynamic values **must** override stale is-a relationship properties when column keys match.
 - Core graph files **must not** store dynamic property configuration; `dynamic-properties.json` only.
 - Each dynamic property **must** have an authoritative spec under `docs/dynamic-properties/`. Spec path is convention: `docs/dynamic-properties/<resolverId kebab>.md` (not stored in bindings).
 - Resolvers **must** be registered in TypeScript (`resolverId` → function); binding rows reference resolver ids and params only.
@@ -96,7 +96,7 @@ Sorting Items tables by a dyn column must not full-materialize every member on e
 
 Digest = hash(canonical IR + bound params + context fingerprint: schema enum weights, associations, format version). Column-set sorts also bind **`dimensionId`** into the params bag so each expanded key (`scene_count__{productId}`, …) gets its own digest. Display cells still come from `applyDynamicProperties` on the returned window (not from reading the index), until parity is proven end-to-end.
 
-**Table `q`:** scoped searcher windows (not dyn indexes). Do not write dyn answers onto flatfile `IS_A` properties.
+**Table `q`:** scoped searcher windows (not dyn indexes). Do not write dyn answers onto flatfile is-a properties.
 
 ## Behavior / pipeline
 

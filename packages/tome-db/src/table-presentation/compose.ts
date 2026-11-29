@@ -290,7 +290,7 @@ async function buildComposedDatabaseViewSql(
 ): Promise<DatabaseViewDetail> {
   const plan = explodeTableWindowRequest(db, rowsQuery);
   const windowAttrs = tableWindowProfilingAttrs(plan);
-  const projections = listSetMemberProjectionPairs(dir);
+  const projections = listSetMemberProjectionPairs(dir, databaseId);
   const { offset, limit } = plan;
 
   let activeScopeId: string | undefined;

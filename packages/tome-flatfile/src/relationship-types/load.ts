@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import {
   compileAssociationConfig,
-  emptyRelationshipRuntime,
   mergeRelationshipRuntimes,
   type RelationshipRuntime,
 } from "tome-ontology";
@@ -10,6 +9,7 @@ import {
   emptyRelationshipTypesFile,
   mergeRelationshipTypesFiles,
   parseRelationshipTypesFile,
+  withCoreRelationshipTypes,
   type RelationshipTypesFile,
 } from "../content/relationship-types-file";
 import { compileDiscoveredNodePredicates } from "../ontology/discover";
@@ -73,11 +73,10 @@ function loadCached(contentDir: string): {
     const nodeTypes = discoverActiveRelationshipTypes(contentDir);
     file = mergeRelationshipTypesFiles(associationsFile, nodeTypes);
   }
+  // Core ontology last so it wins over corpus and node-authored copies of core ids.
+  file = withCoreRelationshipTypes(file);
 
-  let runtime =
-    Object.keys(file.relationshipTypes).length === 0
-      ? emptyRelationshipRuntime()
-      : compileAssociationConfig(file);
+  let runtime = compileAssociationConfig(file);
 
   if (contentHasOntologyTypes(contentDir)) {
     runtime = mergeRelationshipRuntimes(runtime, compileDiscoveredNodePredicates(contentDir));

@@ -80,7 +80,20 @@ export {
   isBidirectionalComposite,
   isDualPerspectiveType,
   perspectiveCountForExpansion,
+  withCoreRelationshipTypes,
+  withoutCoreRelationshipTypes,
 } from "./content/relationship-types-file";
+export {
+  CORE_IS_A_TYPE_ID,
+  CORE_IS_A_ROLE_IDS,
+  CORE_MEMBERSHIP_TYPE_ID,
+  CORE_MEMBERSHIP_ROLE_IDS,
+  CORE_TYPE_NODE_ID,
+  CORE_IS_A_KIND_TO_TYPE_PROJECTION,
+  CORE_IS_A_TYPE_TO_KIND_PROJECTION,
+  coreRelationshipTypeDefinitions,
+  isCoreRelationshipTypeId,
+} from "./content/core-ontology";
 export {
   orderedEndpointsForRelationshipType,
   projectionTypeForFind,
@@ -408,6 +421,8 @@ export {
   traitConfig,
   traitMap,
   typesWithTrait,
+  isDeclaredTypeNode,
+  isIsARelationshipType,
 } from "./relationship-type-traits";
 
 export {

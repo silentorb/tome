@@ -58,7 +58,7 @@ async function loadScopedMemberSequence(
   const composition = getCompositionForDatabase(databaseId, contentDir);
   if (!composition?.sequence) return null;
 
-  const projections = listSetMemberProjectionPairs(contentDir);
+  const projections = listSetMemberProjectionPairs(contentDir, databaseId);
   const activeScopeId = tabId?.trim() || undefined;
   const scopeFilter =
     composition.scope && activeScopeId

@@ -14,7 +14,7 @@ Content-addressed **sort indexes** for expressions that Items tables need before
 
 - Digest keys include canonical expression + context fingerprint (schema enum weights, associations, format version) — not `limit`/`offset`.
 - For **column-set** sorts, the digest also binds **`dimensionId`** (parsed from the materialized column key) so each expanded column has its own index.
-- Index tables live only in the query cache; never write computed dyn answers onto flatfile `IS_A` props.
+- Index tables live only in the query cache; never write computed dyn answers onto flatfile is-a props.
 - On relationship mutations, mark **matching** ready indexes **stale** via `expression_json.reachTypes` (IR reach + owner set-trait projections). Digests without `reachTypes` (legacy rows) match all types. Cache clears and node deletes still stale **all** ready indexes.
 - When the mutation supplies endpoint ids, record them as `dirty_member_ids` and **incrementally patch** those members on the next ensure (upsert / delete). Full rebuild only when status is `missing`, dirty set is unknown (`NULL`), or a global clear ran.
 - Concurrent ensures for the same digest are **single-flight** (sync Set; nested callers skip).

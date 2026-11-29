@@ -199,7 +199,7 @@ export async function ensureDynSortIndexes(
       const dir =
         contentDir ??
         (isGraphStoreBase(store) ? store.contentDir : resolveContentPath());
-      const projections = listSetMemberProjectionPairs(dir);
+      const projections = listSetMemberProjectionPairs(dir, ownerId);
       const memberIds =
         projections.length > 0
           ? await listMemberPageNodeIds(store, ownerId, { projections })

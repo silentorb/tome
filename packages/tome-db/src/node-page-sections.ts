@@ -9,7 +9,7 @@ import {
   relationSectionSupportsLinkExisting,
   relationshipTypeRuleContext,
 } from "./relationship-type-endpoints";
-import { typeIdsForInstance } from "./node-capabilities";
+import { nearestTypeIdsForInstance } from "./node-capabilities";
 import { normalizeRelationshipTypeId, parseProjectionType } from "tome-flatfile";
 import { resolveContentPath } from "tome-flatfile";
 import {
@@ -138,7 +138,7 @@ async function tableRelationByGroupKeyForInstance(
   const tables = loadTableSchemasFromContent(contentDir);
   const registry = loadRelationshipTypesFromContent(contentDir);
   const byGroupKey = new Map<string, TableRelationColumn>();
-  for (const typeId of await typeIdsForInstance(db, nodeId)) {
+  for (const typeId of await nearestTypeIdsForInstance(db, nodeId, contentDir)) {
     const schema = getTableSchema(tables, typeId);
     if (!schema) continue;
     for (const col of relationColumns(schema)) {
@@ -285,7 +285,7 @@ async function buildRelationSectionForPerspective(
 
   const isSetMembership = isSetTraitProjectionType(relationshipTypes, perspective);
   const tableRelation = tableRelationByGroupKey.get(perspective);
-  const hostTypeIds = await typeIdsForInstance(db, nodeId, contentDir);
+  const hostTypeIds = await nearestTypeIdsForInstance(db, nodeId, contentDir);
   const hostTypeId = hostTypeIds[0];
   const typeNodeId = isSetMembership
     ? null

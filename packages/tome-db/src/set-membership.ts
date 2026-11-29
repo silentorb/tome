@@ -9,6 +9,7 @@ import {
   collectSetNodeIds,
   setSideProjectionType,
   memberSideProjectionType,
+  setRoleRelationshipTypeForNode,
 } from "tome-flatfile";
 import {
   isGraphStoreBase,
@@ -134,10 +135,11 @@ export async function listSetMemberRowConnections(
   const runtime = loadRelationshipRuntimeFromContent(dir);
   const registry = loadRelationshipTypesFromContent(dir);
   const byMember = new Map<string, Relationship>();
-  for (const composite of typesWithTrait(runtime, SET_TRAIT)) {
+  for (const composite of setCompositesPreferringNode(runtime, setId, dir)) {
     const setProjection = setSideProjectionType(registry, composite);
     const memberProjection = memberSideProjectionType(registry, composite);
     for (const r of await listRelationshipsFromSource(store, setId, setProjection)) {
+      if (byMember.has(r.targetNodeId)) continue;
       byMember.set(r.targetNodeId, {
         ...r,
         sourceNodeId: r.targetNodeId,
@@ -151,14 +153,42 @@ export async function listSetMemberRowConnections(
   return [...byMember.values()];
 }
 
-/** Set-trait projection pairs used by {@link listSetMemberRowConnections} / SQL windows. */
+/**
+ * Set-trait types with the set's resolved type first (views / declared-type fallback), so
+ * that type's edge (e.g. an ordered edge carrying `order` + scalars) wins when a member is
+ * joined by several set-trait relationships.
+ */
+function setCompositesPreferringNode(
+  runtime: ReturnType<typeof loadRelationshipRuntimeFromContent>,
+  setId: string,
+  dir: string,
+): string[] {
+  const all = typesWithTrait(runtime, SET_TRAIT);
+  let preferred: string | null = null;
+  try {
+    preferred = setRoleRelationshipTypeForNode(setId, dir);
+  } catch {
+    preferred = null;
+  }
+  if (!preferred || !all.includes(preferred)) return all;
+  return [preferred, ...all.filter((id) => id !== preferred)];
+}
+
+/**
+ * Set-trait projection pairs used by {@link listSetMemberRowConnections} / SQL windows.
+ * With `setId`, that set's resolved relationship type comes first (it wins per member).
+ */
 export function listSetMemberProjectionPairs(
   contentDir?: string,
+  setId?: string,
 ): { setProjection: string; memberProjection: string }[] {
   const dir = contentDir ?? resolveContentPath();
   const runtime = loadRelationshipRuntimeFromContent(dir);
   const registry = loadRelationshipTypesFromContent(dir);
-  return typesWithTrait(runtime, SET_TRAIT).map((composite) => ({
+  const composites = setId
+    ? setCompositesPreferringNode(runtime, setId, dir)
+    : typesWithTrait(runtime, SET_TRAIT);
+  return composites.map((composite) => ({
     setProjection: setSideProjectionType(registry, composite),
     memberProjection: memberSideProjectionType(registry, composite),
   }));

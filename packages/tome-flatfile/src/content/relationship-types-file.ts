@@ -1,5 +1,6 @@
 import { generateNodeId, isNodeId } from "../node-id";
 import { normalizeRelationshipType } from "../relation-type";
+import { coreRelationshipTypeDefinitions, isCoreRelationshipTypeId } from "./core-ontology";
 
 export const RELATIONSHIP_TYPES_FILE_VERSION = 1;
 
@@ -504,6 +505,32 @@ export function mergeRelationshipTypesFiles(
   };
 }
 
+/**
+ * Apply the built-in core ontology: core entries are always present and win over any
+ * corpus entry with the same id (compat `redeclared-core-relationship-type`).
+ */
+export function withCoreRelationshipTypes(file: RelationshipTypesFile): RelationshipTypesFile {
+  const relationshipTypes: Record<string, RelationshipTypeDefinition> = {};
+  for (const [id, def] of Object.entries(file.relationshipTypes)) {
+    if (!isCoreRelationshipTypeId(id)) relationshipTypes[id] = def;
+  }
+  Object.assign(relationshipTypes, coreRelationshipTypeDefinitions());
+  assertUniqueRoleIds(relationshipTypes, "relationship types with core ontology");
+  return {
+    version: file.version || RELATIONSHIP_TYPES_FILE_VERSION,
+    relationshipTypes,
+  };
+}
+
+/** Corpus-only view: drop core ids (writers must not persist them). */
+export function withoutCoreRelationshipTypes(file: RelationshipTypesFile): RelationshipTypesFile {
+  const relationshipTypes: Record<string, RelationshipTypeDefinition> = {};
+  for (const [id, def] of Object.entries(file.relationshipTypes)) {
+    if (!isCoreRelationshipTypeId(id)) relationshipTypes[id] = def;
+  }
+  return { version: file.version, relationshipTypes };
+}
+
 export function parseRelationshipTypesFile(raw: string): RelationshipTypesFile {
   const data = JSON.parse(raw) as unknown;
   if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -540,6 +567,8 @@ export function parseRelationshipTypesFile(raw: string): RelationshipTypesFile {
 export function serializeRelationshipTypesFile(file: RelationshipTypesFile): string {
   const sortedRelationshipTypes: Record<string, Record<string, unknown>> = {};
   for (const key of Object.keys(file.relationshipTypes).sort()) {
+    // Core ontology is built in; never persist it into a corpus file.
+    if (isCoreRelationshipTypeId(key)) continue;
     const def = file.relationshipTypes[key]!;
     const roleIds = ensureRoleIds(key, def.roleIds);
     sortedRelationshipTypes[key] = {

@@ -15,7 +15,7 @@ Dimension-expanded columns: one scene-count column per Product that appears on a
 
 ### Column discovery (view-wide)
 
-- **Must** consider all character rows in the Characters type table (all `IS_A` incoming relationships to the database).
+- **Must** consider all character rows in the Characters type table (all is-a incoming relationships to the database).
 - For each character, collect scenes via outgoing `SCENES` relationships.
 - For each scene, read its outgoing `PRODUCT` relationship target (product page id).
 - **Must** emit one column for each distinct product id that appears on at least one scene linked to **any** character.
@@ -45,7 +45,7 @@ Legacy formula **TWOLD Scene count** (`twold_scene_count`). TWOLD becomes one ge
 
 | Role | Pattern |
 | --- | --- |
-| Character row | `(character)-[:IS_A]->(Characters DB)` |
+| Character row | `(character)-[:is-a]->(Characters DB)` |
 | Scene link | `(character)-[:SCENES]->(scene)` |
 | Product scope | `(scene)-[:PRODUCT]->(product)` |
 | Product title | `product.properties.title` |
