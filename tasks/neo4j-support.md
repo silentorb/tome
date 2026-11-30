@@ -10,9 +10,9 @@ Add Neo4j as the supported remote authoritative graph backend for design corpora
 
 Charter: [multi-user.md](../docs/features/multi-user.md). **Phase 7 — Neo4j** — Neo4j **design/corpus** graph (design graph only) plus **identity** graph(s) for user corpora (Account/role nodes) and a remote **auth specialty store** as needed. Do not put Account/auth specialty data in the design graph. Local MU prototyping uses user-corpus **flatfile** (+ ephemeral design/identity SQLite caches) — not durable auth rows in SQLite; see [tome-db.md](../docs/features/tome-db.md) § Local SQLite is ephemeral-only.
 
-Packages and Neo4j Community CI/runtime live under workbench mount `.mnt/tome-neo4j` (optional). Heavy DB tests stay out of tome’s light weighted suite by default. PostgreSQL remains optional / much later — [postgresql-support.md](./postgresql-support.md).
+Packages and Neo4j Community CI/runtime live under sibling repo `../tome-neo4j` (optional). Heavy DB tests stay out of tome’s light weighted suite by default. PostgreSQL remains optional / much later — [postgresql-support.md](./postgresql-support.md).
 
-**Imp → Cypher:** generic translator in sibling `imp-cypher` (`.mnt/imp-cypher`; light CI, no Neo4j). Tome binder `tome-imp-cypher` lives in `tome-neo4j` (provisional `:TomeNode` schema). Store CRUD / Bolt execution remain open.
+**Imp → Cypher:** generic translator in sibling `imp-cypher` (`../imp-cypher`; light CI, no Neo4j). Tome binder `tome-imp-cypher` lives in `tome-neo4j` (provisional `:TomeNode` schema). Store CRUD / Bolt execution remain open.
 
 ## See also
 

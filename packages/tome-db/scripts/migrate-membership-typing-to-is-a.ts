@@ -38,6 +38,6 @@ if (dryRun) process.exit(0);
 const dbPath = process.env.TOME_DB_PATH ?? defaultDbPathForContent(contentDir);
 const { sync, cache } = await openContentGraph(contentDir, dbPath);
 await sync.fullRebuild();
-const counts = cache.counts();
+const counts = await cache.counts();
 await cache.close();
 console.log(`  OK: cache rebuilt at ${dbPath} (${counts.relationships} projections)`);

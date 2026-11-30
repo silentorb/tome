@@ -31,4 +31,4 @@ bun test   # from this package
 ## See also
 
 - [tome-sync.md](../../docs/features/tome-sync.md) — host session + fabric overview
-- Mir design specs (workbench `.mnt/mir/`) — language-neutral fabric requirements
+- Mir design specs (sibling repo `../mir/`) — language-neutral fabric requirements

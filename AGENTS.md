@@ -62,7 +62,7 @@ Essential tests should be **deterministic, reliable, and durable**. Prefer essen
 
 In **silentorb-workbench**, this repo is a sibling checkout (`../tome`; container path `/workspaces/tome`). The Compose `tome` service builds [`docker/Dockerfile.dev`](./docker/Dockerfile.dev) locally and runs `editor:dev` with `TOME_CONTENT_PATH` pointing at the domain repo (e.g. marloth-story `content/`). Rebuild that image after changing `docker/install-runtime.sh` or related toolchain files — not after every lockfile bump (dev installs deps at runtime).
 
-Root `package.json` workspaces also include `../imp-ts/packages/*` so `tome-query` can depend on Imp (`imp-core-types`, `imp-sql`, …) while Imp remains a sibling repo mounted at `.mnt/imp-ts/`.
+Root `package.json` workspaces also include `../imp-ts/packages/*` so `tome-query` can depend on Imp (`imp-core-types`, `imp-sql`, …) while Imp remains a sibling repo at `../imp-ts/`.
 
 **Containers:** see [`docs/features/container.md`](./docs/features/container.md). The **release** image (`docker/Dockerfile.release`, published to `ghcr.io/silentorb/tome`) bakes all dependencies at build time and runs offline.
 

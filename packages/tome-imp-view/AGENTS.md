@@ -15,5 +15,5 @@ General Imp canvas / converters / Precise editing live in `imp-graph-view`. Imp+
 
 ## See also
 
-- `.mnt/imp-graph-view/AGENTS.md`
+- `../imp-graph-view/AGENTS.md` (sibling repo)
 - `docs/features/tome-query.md`

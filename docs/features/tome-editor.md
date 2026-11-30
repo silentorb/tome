@@ -220,7 +220,7 @@ Table utility-bar q → content role searchWindow (scoped)
 
 ## Quick start
 
-The editor API and Vite dev server **start automatically** when the devcontainer starts (Dockerfile `CMD`: `bun install --frozen-lockfile` then `bun run editor:dev`) or when you open this workspace in VS Code/Cursor outside a devcontainer (task **Marloth Editor: dev servers**, `runOn: folderOpen`). Manual restart: `bash scripts/tome-editor-start` or `bun run editor:dev`.
+In silentorb-workbench, the editor API and Vite dev server run in the inner **`tome` Compose service** (`scripts/compose up -d tome`). Its command, `scripts/dev-start.sh`, installs node_modules into the shared volume if needed (`scripts/ensure-node-modules.sh`) and then runs `bun run editor:dev`. Restart with `scripts/compose restart tome`, or outside the workbench run `bun run editor:dev`.
 
 ```bash
 bun run editor:dev

@@ -181,4 +181,4 @@ Enable profiling on a running container without rebuilding, e.g. `docker run -e 
 - [tome-editor.md](./tome-editor.md) — editor webview + API ports
 - [tome-server.md](./tome-server.md) — API host
 - [multi-corpus.md](./multi-corpus.md) — `TOME_CORPORA`
-- Workbench Compose: `silentorb-workbench/.devcontainer/docker-compose.yml`
+- Workbench Compose (inner stack, run in the agent container): `silentorb-workbench/docker/compose.yml`

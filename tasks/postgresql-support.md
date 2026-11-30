@@ -8,7 +8,7 @@ Add PostgreSQL as a SQL backend for design corpus / specialty auth storage, impl
 
 ## Notes
 
-Charter: [multi-user.md](../docs/features/multi-user.md). Packages and Postgres CI/runtime live under workbench mount `.mnt/tome-postgres` (optional). Heavy DB tests stay out of tome’s light weighted suite by default.
+Charter: [multi-user.md](../docs/features/multi-user.md). Packages and Postgres CI/runtime live under sibling repo `../tome-postgres` (optional). Heavy DB tests stay out of tome’s light weighted suite by default.
 
 **Host wiring Q4 (current):** `dataStores` are building blocks wired by Imp `sync.graph` — flatfile+SQLite is the preferred observe topology, not a hard-coded pair. Postgres SoT-only configs use `createPostgresStoreModule` + `createPostgresFtsModule` with no CacheSync and no FTS observe edges (same-DB index). Example: `packages/tome-server/config/tome-server.postgres.example.json` (`POSTGRES_URI`). Archive remains a **flag**, not full editor lifecycle; solo `"default"` corpus only. Thin cache stubs remain for some `TomeQueryCache` methods.
 
@@ -18,7 +18,7 @@ Charter: [multi-user.md](../docs/features/multi-user.md). Packages and Postgres 
 
 ## See also
 
-- Sibling [tome-postgres](https://github.com/silentorb/tome-postgres) (when published; workbench `.mnt/tome-postgres`)
+- Sibling [tome-postgres](https://github.com/silentorb/tome-postgres) (when published; sibling `../tome-postgres`)
 - [neo4j-support.md](./neo4j-support.md)
 - [multi-user.md](../docs/features/multi-user.md)
 - [tome-db.md](../docs/features/tome-db.md)
