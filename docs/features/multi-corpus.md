@@ -62,8 +62,8 @@ The shared-model vs local-metadata split is in tome-spec ([§ Model merge](../..
 {
   "version": 2,
   "dataStores": {
-    "marloth": { "module": "tome-flatfile", "export": "createFlatfileModule", "options": { "contentPath": "/workspaces/marloth-story/content", "access": "readwrite" } },
-    "translucence": { "module": "tome-flatfile", "export": "createFlatfileModule", "options": { "contentPath": "/workspaces/translucence/content", "access": "readonly" } },
+    "marloth": { "module": "tome-flatfile", "export": "createFlatfileModule", "options": { "contentPath": "/opt/marloth-story/content", "access": "readwrite" } },
+    "translucence": { "module": "tome-flatfile", "export": "createFlatfileModule", "options": { "contentPath": "/opt/translucence/content", "access": "readonly" } },
     "session-cache": { "module": "tome-sqlite", "export": "createSqliteModule", "options": { "dbPath": "/tmp/session.sqlite" } }
   },
   "sync": { "queryStoreId": "session-cache" },
@@ -71,7 +71,7 @@ The shared-model vs local-metadata split is in tome-spec ([§ Model merge](../..
 }
 ```
 
-Session cache: set `TOME_DB_PATH` outside every corpus, **in a tree the host process can write**. In the workbench container, use `/workspaces/tome/data/tome-session.sqlite` (gitignored). A path in an unmounted tree fails at boot with `EACCES`.
+Session cache: set `TOME_DB_PATH` outside every corpus, **in a tree the host process can write**. In the workbench container, use `/opt/tome/data/tome-session.sqlite` (gitignored). A path in an unmounted tree fails at boot with `EACCES`.
 
 Both corpora above declare plain set membership as the same type, `01KXBNPNJDENZ9BXN5BYZ7JKPT` (shared type ids must match exactly).
 
