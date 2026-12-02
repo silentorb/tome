@@ -16,6 +16,7 @@ This file is the **sole package inventory**: the table and diagram below must li
 | [`tome-service-interfaces`](./tome-service-interfaces/) | Store/cache/service module contracts |
 | [`tome-http`](./tome-http/) | HTTP service module + typed HTTP client |
 | [`tome-server`](./tome-server/) | Config-driven host (store, cache, service modules) |
+| [`tome-mcp`](./tome-mcp/) | MCP stdio server (tools over the HTTP client) for Claude Desktop and other MCP clients |
 | [`tome-editor`](./tome-editor/) | Browser editor (client UI only) |
 | [`tome-static-site`](./tome-static-site/) | Static HTML export |
 | [`tome-theme-midnight`](./tome-theme-midnight/) | Midnight theme tokens and shared cross-surface CSS |
@@ -103,6 +104,10 @@ flowchart TB
   end
 
   ED -->|HTTP client| HTTP
+  MCP[tome-mcp]
+  MCP -->|HTTP client| HTTP
+  MCP --> DB
+  MCP --> GI
   ED --> DB
   ED --> GI
   ED --> EI

@@ -54,6 +54,7 @@ Each file in this directory is the **authoritative TS design doc** for one major
 | Doc | Imp query page block | [tome-query.md](./tome-query.md) |
 | Doc | Relative event sequencing (timeline) | [tome-sequencing.md](./tome-sequencing.md) |
 | Doc | Sequencing constraint resolution | [tome-sequencing-resolution.md](./tome-sequencing-resolution.md) |
+| TS | MCP server for Claude Desktop and other MCP clients | [tome-mcp.md](./tome-mcp.md) |
 | TS | Dev / release containers (GHCR) | [container.md](./container.md) |
 | TS | Test tiers and weighted gating | [testing.md](./testing.md) |
 

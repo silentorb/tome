@@ -1,1 +1,1 @@
-export { documentToStorageBody } from "./storage-body-document";
+export { documentToStorageBody, parseStorageBody } from "./storage-body-document";

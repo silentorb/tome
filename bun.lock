@@ -356,6 +356,22 @@
         "typescript": "5.8.2",
       },
     },
+    "packages/tome-mcp": {
+      "name": "tome-mcp",
+      "version": "0.1.0",
+      "bin": {
+        "tome-mcp": "./src/main.ts",
+      },
+      "dependencies": {
+        "tome-db": "workspace:^0.15.0",
+        "tome-graph-interfaces": "workspace:^0.7.0",
+        "tome-http": "workspace:^0.10.0",
+      },
+      "devDependencies": {
+        "@types/bun": "1.2.23",
+        "typescript": "5.8.2",
+      },
+    },
     "packages/tome-mir": {
       "name": "tome-mir",
       "version": "0.3.0",
@@ -519,7 +535,7 @@
     },
     "packages/tome-server": {
       "name": "tome-server",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "imp-core-types": "workspace:^0.7.0",
         "imp-file": "workspace:^0.4.0",
@@ -1914,6 +1930,8 @@
     "tome-imp-view": ["tome-imp-view@workspace:packages/tome-imp-view"],
 
     "tome-interfaces": ["tome-interfaces@workspace:packages/tome-interfaces"],
+
+    "tome-mcp": ["tome-mcp@workspace:packages/tome-mcp"],
 
     "tome-mir": ["tome-mir@workspace:packages/tome-mir"],
 

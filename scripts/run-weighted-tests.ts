@@ -46,6 +46,7 @@ const PACKAGES: PackageSpec[] = [
   { name: "tome-mir", bunTestArgs: ["tests"] },
   { name: "tome-db", bunTestArgs: ["tests"] },
   { name: "tome-http", bunTestArgs: ["tests"] },
+  { name: "tome-mcp", bunTestArgs: ["tests"] },
   { name: "tome-server", bunTestArgs: ["tests"] },
   {
     name: "tome-editor",
