@@ -8,6 +8,17 @@ import { substituteTokens } from "./sqlite-helpers";
 
 type MembershipCte = SqlFragment;
 
+/**
+ * `order` on the group → scope edge (params: group→scope projection type, scope id).
+ * Expects the group id as `gr.group_id`.
+ */
+const GROUP_SCOPE_EDGE_ORDER_SQL = `(
+          SELECT CAST(gso."order" AS REAL) FROM relationship_projections gso
+          WHERE gso.source_node_id = gr.group_id AND gso.type = ? AND gso.target_node_id = ?
+            AND gso."order" IS NOT NULL
+          ORDER BY CAST(gso."order" AS REAL) ASC LIMIT 1
+        )`;
+
 /** Shared membership union + dedupe CTE (also used by scope discovery / group headers). */
 export function buildMembershipCte(
   setId: string,
@@ -74,9 +85,35 @@ function emptyEmitted(includeGroupId = false): EmittedSql {
 function appendScopeFilter(
   withSql: string,
   params: SqlParam[],
-  scope: { projectionType: string; scopeNodeId: string } | undefined,
+  scope: MembershipQueryPlan["intent"]["scope"],
   forceIdentity: boolean,
 ): string {
+  if (scope?.viaGroupProjectionType) {
+    // member —viaGroup→ group —projectionType→ scope, or member —direct→ scope
+    const targetSql = scope.unassigned ? "" : " AND gs.target_node_id = ?";
+    let pathSql = `EXISTS (
+          SELECT 1 FROM relationship_projections mg
+          INNER JOIN relationship_projections gs
+            ON gs.source_node_id = mg.target_node_id AND gs.type = ?
+          WHERE mg.source_node_id = m.member_id AND mg.type = ?${targetSql}
+        )`;
+    params.push(scope.projectionType, scope.viaGroupProjectionType);
+    if (!scope.unassigned) params.push(scope.scopeNodeId);
+    if (scope.directProjectionType) {
+      pathSql = `(${pathSql} OR EXISTS (
+          SELECT 1 FROM relationship_projections gs
+          WHERE gs.source_node_id = m.member_id AND gs.type = ?${targetSql}
+        ))`;
+      params.push(scope.directProjectionType);
+      if (!scope.unassigned) params.push(scope.scopeNodeId);
+    }
+    return `${withSql},
+      scoped_members AS (
+        SELECT m.*
+        FROM members m
+        WHERE ${scope.unassigned ? "NOT " : ""}${pathSql}
+      )`;
+  }
   if (scope) {
     params.push(
       scope.projectionType,
@@ -168,12 +205,15 @@ function appendGroupEnrichment(
       ),
       group_headers AS (
         SELECT gr.group_id,
-               COALESCE(gr.group_order, 999) AS sort_key,
+               ${filterGroupScope ? `COALESCE(${GROUP_SCOPE_EDGE_ORDER_SQL}, CAST(gr.group_order AS REAL), 999)` : "COALESCE(CAST(gr.group_order AS REAL), 999)"} AS sort_key,
                ${groupTitleSql} AS title
         FROM group_ranked gr
         LEFT JOIN nodes gn ON gn.id = gr.group_id
         WHERE gr.rn = 1`;
   params.push(...groupParams);
+  if (filterGroupScope && groupToScopeType && groupScopeId) {
+    params.push(groupToScopeType, groupScopeId);
+  }
 
   if (filterGroupScope && groupToScopeType && groupScopeId) {
     sql += `
@@ -294,7 +334,20 @@ function buildOrderBy(
         params.push(...bound.params);
         break;
       }
-      case "intrinsicSequence":
+      case "intrinsicSequence": {
+        const sequenceType = plan.intent.sequenceProjectionType;
+        if (sequenceType) {
+          // Order lives on the member's edge of the named relationship (e.g. member → group).
+          const edgeOrder = `(
+            SELECT CAST(sq."order" AS REAL) FROM relationship_projections sq
+            WHERE sq.source_node_id = ${memberIdExpr} AND sq.type = ? AND sq."order" IS NOT NULL
+            ORDER BY CAST(sq."order" AS REAL) ASC LIMIT 1
+          )`;
+          clauses.push(`CASE WHEN ${edgeOrder} IS NULL THEN 1 ELSE 0 END ASC`);
+          clauses.push(`${edgeOrder} ASC`);
+          params.push(sequenceType, sequenceType);
+          break;
+        }
         clauses.push(
           `CASE WHEN ${memberRowAlias}."order" IS NULL THEN 1 ELSE 0 END ASC`,
         );
@@ -302,6 +355,7 @@ function buildOrderBy(
         // "100" does not precede "20" under TEXT collation.
         clauses.push(`CAST(${memberRowAlias}."order" AS REAL) ASC`);
         break;
+      }
       case "title":
         clauses.push(`${catalog.titleExpr} COLLATE NOCASE ASC`);
         break;

@@ -45,12 +45,35 @@ function parseScopeLayer(raw: unknown, path: string): RelationScopeLayerConfig {
     throw new Error(`${path}: must be an object`);
   }
   const obj = raw as Record<string, unknown>;
-  const layer: RelationScopeLayerConfig = {
-    memberToScopeComposite: parseRelationshipTypeId(
+  if (obj.viaGroups !== undefined && typeof obj.viaGroups !== "boolean") {
+    throw new Error(`${path}.viaGroups: must be a boolean`);
+  }
+  const viaGroups = obj.viaGroups === true;
+  const hasComposite = obj.memberToScopeComposite !== undefined;
+  if (!viaGroups && !hasComposite) {
+    throw new Error(`${path}: set memberToScopeComposite, viaGroups, or both`);
+  }
+  const layer: RelationScopeLayerConfig = {};
+  if (viaGroups) layer.viaGroups = true;
+  if (hasComposite) {
+    layer.memberToScopeComposite = parseRelationshipTypeId(
       obj.memberToScopeComposite,
       `${path}.memberToScopeComposite`,
-    ),
-  };
+    );
+  }
+  if (obj.sortProperty !== undefined) {
+    const key = parseRequiredString(obj.sortProperty, `${path}.sortProperty`);
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+      throw new Error(`${path}.sortProperty: must be a property key (letters, digits, _)`);
+    }
+    layer.sortProperty = key;
+  }
+  if (obj.unassignedTitle !== undefined) {
+    if (!viaGroups) {
+      throw new Error(`${path}.unassignedTitle: only applies with viaGroups`);
+    }
+    layer.unassignedTitle = parseRequiredString(obj.unassignedTitle, `${path}.unassignedTitle`);
+  }
   const excludeColumnKeys = parseStringArray(obj.excludeColumnKeys, `${path}.excludeColumnKeys`);
   if (excludeColumnKeys) layer.excludeColumnKeys = excludeColumnKeys;
   return layer;
@@ -95,6 +118,12 @@ function parseSequenceLayer(raw: unknown, path: string): SequenceLayerConfig {
   }
   const obj = raw as Record<string, unknown>;
   const layer: SequenceLayerConfig = {};
+  if (obj.memberToSequenceComposite !== undefined) {
+    layer.memberToSequenceComposite = parseRelationshipTypeId(
+      obj.memberToSequenceComposite,
+      `${path}.memberToSequenceComposite`,
+    );
+  }
   const excludeColumnKeys = parseStringArray(obj.excludeColumnKeys, `${path}.excludeColumnKeys`);
   if (excludeColumnKeys) layer.excludeColumnKeys = excludeColumnKeys;
   return layer;
@@ -138,6 +167,9 @@ export function parsePresentationLayers(raw: unknown, path: string): TablePresen
 
   if (!layers.scope && !layers.groups && !layers.sequence) {
     throw new Error(`${path}: must include at least one of scope, groups, or sequence`);
+  }
+  if (layers.scope?.viaGroups && !layers.groups?.groupToScopeComposite) {
+    throw new Error(`${path}.scope.viaGroups: requires groups.groupToScopeComposite`);
   }
   return layers;
 }

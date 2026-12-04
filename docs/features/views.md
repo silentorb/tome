@@ -20,15 +20,20 @@ Table view configuration for type-table member relationships lives in [`content/
     },
     {
       "nodeId": "204dba198db74611b0b49a98dd53e8f5",
-      "association": "01KXBNPNJDENZ9BXN5BYZ7JKPT",
+      "association": "01TMEC0RE000000000000001SA",
       "presentation": {
-        "scope": { "memberToScopeComposite": "01KXBNPNJDENZ9BXN5BYZ7JKQD" },
+        "scope": {
+          "viaGroups": true,
+          "memberToScopeComposite": "01KXBNPNJDENZ9BXN5BYZ7JKQD",
+          "sortProperty": "order"
+        },
         "groups": {
           "memberToGroupComposite": "01KXBNPNJDENZ9BXN5BYZ7JKQB",
           "groupTypeDatabaseId": "01KWN86X6NJZMP5ZESZTNDXXZQ",
+          "groupToScopeComposite": "01KXBNPNJDENZ9BXN5BYZ7JKQ5",
           "unassignedGroupTitle": "Unassigned"
         },
-        "sequence": {}
+        "sequence": { "memberToSequenceComposite": "01KXBNPNJDENZ9BXN5BYZ7JKQB" }
       },
       "properties": ["parents", "children", "scenes"]
     }

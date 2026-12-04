@@ -70,6 +70,65 @@ describe("views-file", () => {
     );
   });
 
+  test("round-trips scope via groups, scope sort property and a named sequence edge", () => {
+    const file = {
+      version: VIEWS_FILE_VERSION,
+      views: [
+        {
+          nodeId: "EEEEEEEEEEEEEEEEEEEEEEEEEE",
+          association: TEST_MEMBER_OF_RELATIONSHIP_TYPE_ID,
+          presentation: {
+            scope: { viaGroups: true, sortProperty: "order", unassignedTitle: "No book" },
+            groups: {
+              memberToGroupComposite: "000000000000000000000000B1",
+              groupTypeDatabaseId: "FFFFFFFFFFFFFFFFFFFFFFFFFF",
+              groupToScopeComposite: "000000000000000000000000B2",
+              unassignedGroupTitle: "Unassigned",
+            },
+            sequence: { memberToSequenceComposite: "000000000000000000000000B1" },
+          },
+        },
+      ],
+    };
+    expect(parseViewsFile(serializeViewsFile(file))).toEqual(file);
+  });
+
+  test("rejects invalid scope sources", () => {
+    const withScope = (scope: Record<string, unknown>, groups?: Record<string, unknown>) =>
+      serializeViewsFile({
+        version: VIEWS_FILE_VERSION,
+        views: [
+          {
+            nodeId: "EEEEEEEEEEEEEEEEEEEEEEEEEE",
+            association: TEST_MEMBER_OF_RELATIONSHIP_TYPE_ID,
+            presentation: { scope, ...(groups ? { groups } : {}) },
+          },
+        ],
+      } as unknown as Parameters<typeof serializeViewsFile>[0]);
+    const groups = {
+      memberToGroupComposite: "000000000000000000000000B1",
+      groupTypeDatabaseId: "FFFFFFFFFFFFFFFFFFFFFFFFFF",
+      unassignedGroupTitle: "Unassigned",
+    };
+    expect(() => parseViewsFile(withScope({}))).toThrow(
+      "set memberToScopeComposite, viaGroups, or both",
+    );
+    // Both: scope through the group, plus a direct link for members in no group.
+    const both = { viaGroups: true, memberToScopeComposite: "000000000000000000000000B3" };
+    const parsed = parseViewsFile(
+      withScope(both, { ...groups, groupToScopeComposite: "000000000000000000000000B2" }),
+    ).views[0];
+    expect(parsed && "presentation" in parsed ? parsed.presentation?.scope : undefined).toEqual(both);
+    expect(() => parseViewsFile(withScope({ viaGroups: true }, groups))).toThrow(
+      "requires groups.groupToScopeComposite",
+    );
+    expect(() =>
+      parseViewsFile(
+        withScope({ memberToScopeComposite: "000000000000000000000000B2", sortProperty: "a-b" }),
+      ),
+    ).toThrow("sortProperty: must be a property key");
+  });
+
   test("emptyViewsFile returns versioned empty views array", () => {
     expect(emptyViewsFile()).toEqual({ version: VIEWS_FILE_VERSION, views: [] });
   });

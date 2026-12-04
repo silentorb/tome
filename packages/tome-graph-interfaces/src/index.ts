@@ -64,7 +64,7 @@ export type {
   DatabaseViewPresentation,
   RewriteDatabaseSequenceParams,
 } from "./table-presentation";
-export { UNASSIGNED_GROUP_ID } from "./table-presentation";
+export { UNASSIGNED_GROUP_ID, UNASSIGNED_SCOPE_ID } from "./table-presentation";
 
 export type {
   WorkspaceQuickLink,

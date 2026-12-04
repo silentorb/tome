@@ -210,6 +210,53 @@ describe("GroupedDatabaseView", () => {
     await waitFor(() => expect(onViewChange).toHaveBeenCalled());
   });
 
+  test("with scopeViaGroups, links the scope directly only for rows outside any group", async () => {
+    window.history.replaceState({}, "", "http://127.0.0.1:5173/?node=abc");
+    const createDatabaseRow = mock(async () => ({
+      id: "FFFFFFFFFFFFFFFFFFFFFFFFFF",
+      title: "New Scene",
+    }));
+    const viaGroupsView = { ...view, presentation: { ...view.presentation!, scopeViaGroups: true } };
+    const api = {
+      ...makeMockEditorApi(),
+      createDatabaseRow,
+      getDatabaseView: mock(async () => viaGroupsView),
+    };
+
+    render(
+      <GroupedDatabaseView
+        api={api}
+        nodeId={BOOK_A}
+        view={viaGroupsView}
+        onTabSelect={() => {}}
+        onViewChange={() => {}}
+      />,
+    );
+
+    const addIn = async (trigger: number) => {
+      fireEvent.click(screen.getAllByRole("button", { name: "+ New row" })[trigger]!);
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "New Scene" } });
+      fireEvent.click(screen.getByRole("button", { name: "Add" }));
+      await waitFor(() => expect(createDatabaseRow).toHaveBeenCalledTimes(trigger + 1));
+    };
+
+    await addIn(0);
+    expect(createDatabaseRow).toHaveBeenLastCalledWith(TYPE_DB, {
+      title: "New Scene",
+      view: "TWOLD",
+      relations: [{ type: "part:0", targetId: "part1111111111111111111111111111" }],
+      orderScopeRelations: undefined,
+    });
+
+    await addIn(1);
+    expect(createDatabaseRow).toHaveBeenLastCalledWith(TYPE_DB, {
+      title: "New Scene",
+      view: "TWOLD",
+      relations: [{ type: "product:0", targetId: BOOK_A }],
+      orderScopeRelations: [{ type: "product:0", targetId: BOOK_A }],
+    });
+  });
+
   test("planRowSequenceMove omits groupChange for same-group reorder", () => {
     const groups: DatabaseRowGroup[] = [
       {

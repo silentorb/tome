@@ -2,7 +2,10 @@ import type { Properties } from "tome-sqlite";
 import type { TomeWriteContext } from "../content/write-context";
 import { syncAfterRelationshipsWrite } from "../content/write-context";
 import { listRelationshipsForComposite } from "../relationship-traverse";
-import { applySparseSequenceRewrite } from "../ordered-relationships";
+import {
+  applySparseSequenceRewrite,
+  applySparseSequenceRewriteOnEdges,
+} from "../ordered-relationships";
 import type { DatabaseViewDetail, RewriteDatabaseSequenceParams } from "tome-graph-interfaces";
 import { UNASSIGNED_GROUP_ID } from "tome-graph-interfaces";
 import type { MemberPageQuery } from "tome-service-interfaces";
@@ -11,7 +14,12 @@ import { memberLinkPerspective } from "./helpers";
 import { getDatabaseViewDetail } from "../database-view";
 import { DEFAULT_TABLE_ROW_LIMIT } from "../table-rows-window";
 import { listSetMemberProjectionPairs } from "../set-membership";
-import { listMemberPageNodeIds } from "../graph-store/relationship-read";
+import { listMemberPage } from "../graph-store/relationship-read";
+import {
+  memberPageGroupsQuery,
+  memberPageScopeFilter,
+  sequenceProjectionType,
+} from "./member-page-layers";
 import {
   writeStoreContentDir,
   writeStoreDeleteRelationship,
@@ -59,53 +67,21 @@ async function loadScopedMemberSequence(
   if (!composition?.sequence) return null;
 
   const projections = listSetMemberProjectionPairs(contentDir, databaseId);
-  const activeScopeId = tabId?.trim() || undefined;
-  const scopeFilter =
-    composition.scope && activeScopeId
-      ? {
-          projectionType: memberLinkPerspective(
-            databaseId,
-            composition.scope.memberToScopeComposite,
-            contentDir,
-            `table-presentation "${composition.id}" scope`,
-          ),
-          scopeNodeId: activeScopeId,
-        }
-      : undefined;
-
-  const groupsQuery = composition.groups
-    ? {
-        memberToGroupProjectionType: memberLinkPerspective(
-          databaseId,
-          composition.groups.memberToGroupComposite,
-          contentDir,
-          `table-presentation "${composition.id}" groups`,
-        ),
-        groupTypeDatabaseId: composition.groups.groupTypeDatabaseId,
-        groupSetProjections: projections,
-        groupToScopeProjectionType: composition.groups.groupToScopeComposite
-          ? memberLinkPerspective(
-              composition.groups.groupTypeDatabaseId,
-              composition.groups.groupToScopeComposite,
-              contentDir,
-              `table-presentation "${composition.id}" groupToScope`,
-            )
-          : undefined,
-        scopeNodeId: activeScopeId,
-        canonicalGroupByTitle: composition.groups.canonicalGroupByTitle !== false,
-      }
-    : undefined;
+  const activeScopeId = composition.scope ? tabId?.trim() || undefined : undefined;
 
   const query: MemberPageQuery = {
     projections,
-    scope: scopeFilter,
-    groups: groupsQuery,
+    scope: memberPageScopeFilter(composition, databaseId, contentDir, activeScopeId),
+    groups: memberPageGroupsQuery(composition, databaseId, contentDir, projections, activeScopeId),
     intrinsicSequence: true,
+    sequenceProjectionType: sequenceProjectionType(composition, databaseId, contentDir),
     limit: null,
     offset: 0,
   };
 
-  return listMemberPageNodeIds(ctx.graphStore, databaseId, query);
+  // The page read (not the ids read) carries the displayed order the editor's prefix refers to.
+  const page = await listMemberPage(ctx.graphStore, databaseId, query);
+  return page.relationships.map((edge) => edge.sourceNodeId);
 }
 
 /**
@@ -135,8 +111,7 @@ export async function rewriteDatabaseSequence(
     orderedRowIds = mergeScopedSequencePrefix(fullScopeIds, params.orderedRowIds);
   }
 
-  await applySparseSequenceRewrite(ctx, databaseId, orderedRowIds);
-
+  // Move the group first: with a group-carried sequence, the new group edge receives the order.
   if (params.groupChange && composition?.groups) {
     const { rowId, targetGroupId } = params.groupChange;
     const groupConfig = composition.groups;
@@ -174,6 +149,18 @@ export async function rewriteDatabaseSequence(
         props,
       );
     }
+  }
+
+  const sequenceProjection = composition
+    ? sequenceProjectionType(composition, databaseId, contentDir)
+    : undefined;
+  if (sequenceProjection) {
+    // Stamping reads each row's sequence edge from the cache; sync the group move first so a
+    // moved row is stamped on its new edge (and the deleted edge isn't written back).
+    if (params.groupChange) await syncAfterRelationshipsWrite(ctx);
+    await applySparseSequenceRewriteOnEdges(ctx, sequenceProjection, orderedRowIds);
+  } else {
+    await applySparseSequenceRewrite(ctx, databaseId, orderedRowIds);
   }
 
   await syncAfterRelationshipsWrite(ctx);

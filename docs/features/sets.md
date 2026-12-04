@@ -56,7 +56,7 @@ Set pages don't show the auto-generated inverse relation section; listing there 
 
 Typing is moving from generic membership onto the core **is-a** relationship (compat `set-membership-typing`). Run `bun packages/tome-db/scripts/migrate-membership-typing-to-is-a.ts [--dry-run] <contentDir>`:
 - plain membership into a type table becomes is-a;
-- ordered membership keeps its edge (order + scalars) and gains a bare is-a until ordering moves to a story relationship;
+- ordered membership keeps its edge (order + scalars) and gains a bare is-a. A corpus then moves the order onto a story relationship (Marloth: `scripts/migrate-ordering-to-story-edges.ts` puts scene order on Scene → Part and Part order on Product → Part) and points its table presentation at it with `sequence.memberToSequenceComposite` (see [table-presentation.md](./table-presentation.md));
 - corpus-local plain set types become core membership;
 - views on type tables switch to is-a;
 - redundant registry entries are dropped.

@@ -470,6 +470,102 @@ describe("dynamic-properties character includes with product edges (Marloth regr
   });
 });
 
+describe("dynamic-properties scene count by product through parts", async () => {
+  const fixture = await createTestContentFixture("tome-df-scene-part-product-");
+  const CHAR_DB = "00000000000000000000000035";
+  const SCENES_DB = "0000000000000000000000000D";
+  const PARTS_DB = "0000000000000000000000000Z";
+  const PRODUCTS_DB = "0000000000000000000000000S";
+  const BOOK = "0000000000000000000000002V";
+  const OTHER_BOOK = "BBBBBBBBBBBBBBBBBBBBBBBBBB";
+  const PART_1 = "PPPPPPPPPPPPPPPPPPPPPPPPP1";
+  const PART_2 = "PPPPPPPPPPPPPPPPPPPPPPPPP2";
+  const character = "CCCCCCCCCCCCCCCCCCCCCCCCCC";
+  const scene1 = "11111111111111111111111111";
+  const scene2 = "22222222222222222222222222";
+  const scene3 = "33333333333333333333333333";
+  const scene4 = "44444444444444444444444444";
+
+  // A scene's product is its part's product; scene4 is in no part and links to BOOK directly.
+  const params = {
+    characters_scene_composite: "000000000000000000000000B9",
+    scene_product_composite: TEST_SCENES_PRODUCT_RELATIONSHIP_TYPE_ID,
+    scene_part_composite: "000000000000000000000000A4",
+    part_product_composite: "000000000000000000000000A5",
+    scenes_table_id: SCENES_DB,
+    products_table_id: PRODUCTS_DB,
+  };
+
+  beforeAll(async () => {
+    process.env.TOME_CONTENT_PATH = fixture.ctx.store.contentDir;
+    seedTestDynamicProperties(fixture, [], [
+      {
+        id: "characters-scene-count-by-product",
+        owner: CHAR_DB,
+        columnKeyPattern: "scene_count__{productId}",
+        columnNamePattern: "{productTitle} Scene count",
+        columnType: "number",
+        resolverId: "characters.sceneCountByProduct",
+        params,
+      },
+    ]);
+    for (const [id, title] of [
+      [BOOK, "Book"],
+      [OTHER_BOOK, "Other Book"],
+      [PART_1, "Part 1"],
+      [PART_2, "Part 2"],
+      [character, "James"],
+      [scene1, "Scene 1"],
+      [scene2, "Scene 2"],
+      [scene3, "Scene 3"],
+      [scene4, "Scene 4"],
+    ] as const) {
+      await seedTestNode(fixture, { id, properties: { title } });
+    }
+    await seedTestNode(fixture, { id: CHAR_DB, properties: typeTableMarkerProperties("Characters") });
+    await seedTestNode(fixture, { id: SCENES_DB, properties: typeTableMarkerProperties("Scenes") });
+    await seedTestNode(fixture, { id: PARTS_DB, properties: typeTableMarkerProperties("Parts") });
+    await seedTestNode(fixture, { id: PRODUCTS_DB, properties: typeTableMarkerProperties("Products") });
+    await seedTestRelationships(fixture, [
+      { source: character, target: CHAR_DB, type: "member_of" },
+      { source: scene1, target: SCENES_DB, type: "member_of" },
+      { source: scene2, target: SCENES_DB, type: "member_of" },
+      { source: scene3, target: SCENES_DB, type: "member_of" },
+      { source: scene4, target: SCENES_DB, type: "member_of" },
+      { source: BOOK, target: PRODUCTS_DB, type: "member_of" },
+      { source: OTHER_BOOK, target: PRODUCTS_DB, type: "member_of" },
+    ]);
+    await seedTestCompositeRelationships(fixture, [
+      { a: scene1, b: character, typeFromA: "Scenes", typeFromB: "Characters", relationshipTypeId: "000000000000000000000000B9", properties: {} },
+      { a: scene2, b: character, typeFromA: "Scenes", typeFromB: "Characters", relationshipTypeId: "000000000000000000000000B9", properties: {} },
+      { a: scene3, b: character, typeFromA: "Scenes", typeFromB: "Characters", relationshipTypeId: "000000000000000000000000B9", properties: {} },
+      { a: scene1, b: PART_1, typeFromA: "Scenes", typeFromB: "Part", relationshipTypeId: "000000000000000000000000A4", properties: {} },
+      { a: scene2, b: PART_1, typeFromA: "Scenes", typeFromB: "Part", relationshipTypeId: "000000000000000000000000A4", properties: {} },
+      { a: scene3, b: PART_2, typeFromA: "Scenes", typeFromB: "Part", relationshipTypeId: "000000000000000000000000A4", properties: {} },
+      { a: PART_1, b: BOOK, typeFromA: "Products", typeFromB: "Parts database", relationshipTypeId: "000000000000000000000000A5", properties: {} },
+      { a: PART_2, b: OTHER_BOOK, typeFromA: "Products", typeFromB: "Parts database", relationshipTypeId: "000000000000000000000000A5", properties: {} },
+      { a: scene4, b: character, typeFromA: "Scenes", typeFromB: "Characters", relationshipTypeId: "000000000000000000000000B9", properties: {} },
+      { a: scene4, b: BOOK, typeFromA: "Scenes", typeFromB: "Product", relationshipTypeId: TEST_SCENES_PRODUCT_RELATIONSHIP_TYPE_ID, properties: {} },
+    ]);
+  });
+
+  test("counts each scene under its part's product, or its direct product when in no part", async () => {
+    const ctx = { db: fixture.ctx.cache, owner: CHAR_DB, viewName: "All", rowNodeIds: [character] };
+    const prefetch = await buildSceneCountByProductPrefetch(ctx, params);
+    expect(prefetch.dimensions.map((dimension) => dimension.id).sort()).toEqual(
+      [BOOK, OTHER_BOOK].sort(),
+    );
+    expect(resolveSceneCountByProduct(ctx, {}, character, BOOK, prefetch)).toBe("3");
+    expect(resolveSceneCountByProduct(ctx, {}, character, OTHER_BOOK, prefetch)).toBe("1");
+  });
+
+  afterAll(async () => {
+    delete process.env.TOME_CONTENT_PATH;
+    invalidateDynamicPropertiesCache();
+    await destroyTestContentFixture(fixture);
+  });
+});
+
 describe("dynamic-properties character composite relationships", async () => {
   const fixture = await createTestContentFixture("tome-df-char-composite-");
   const CHAR_DB = "00000000000000000000000035";

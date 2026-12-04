@@ -1,6 +1,7 @@
 import type { RelationshipReadStore } from "../graph-store/relationship-read";
 import {
   listComposedGroupHeaders,
+  listRelationshipsFromSource,
   listMemberPage,
   listMemberPageNodeIds,
   listDistinctSetMemberScopeIds,
@@ -49,6 +50,7 @@ import {
   runTableSearchWindow,
 } from "../table-search-window";
 import { withProfilingSpan, withProfilingSpanAsync } from "tome-service-interfaces";
+import { UNASSIGNED_SCOPE_ID } from "tome-graph-interfaces";
 import type {
   DatabaseRow,
   DatabaseViewDetail,
@@ -69,6 +71,13 @@ import {
   type GroupHeader,
 } from "./relation-groups";
 import { loadSemanticRelatedPathContext } from "../semantic-related-ids";
+import {
+  memberPageGroupsQuery,
+  memberPageScopeFilter,
+  scopeProjections,
+  sequenceProjectionType,
+  unassignedScopeTitle,
+} from "./member-page-layers";
 
 function stringProperty(value: unknown): string | null {
   if (typeof value === "string" && value.trim()) return value.trim();
@@ -102,10 +111,24 @@ function orderedSetMemberProjectionTypes(contentDir: string): string[] {
     .map((composite) => memberSideProjectionType(registry, composite));
 }
 
+/** `order` on the member's first edge of the given projection type (nulls sort last). */
+async function sequenceEdgeOrder(
+  db: RelationshipReadStore,
+  memberId: string,
+  projectionType: string,
+): Promise<number> {
+  for (const edge of await listRelationshipsFromSource(db, memberId, projectionType)) {
+    const value = numericSortKey(edge.properties[ORDERED_PROPERTY_DEFAULT], Number.NaN);
+    if (Number.isFinite(value)) return value;
+  }
+  return Number.MAX_SAFE_INTEGER;
+}
+
 async function evalRowsFromMembership(
   db: RelationshipReadStore,
   connections: Relationship[],
   reorder: boolean,
+  sequenceProjection?: string,
 ): Promise<EvalRow[]> {
   const evalRows: EvalRow[] = [];
   let fallbackOrder = 0;
@@ -113,9 +136,11 @@ async function evalRowsFromMembership(
     const memberId = connection.sourceNodeId;
     const page = await db.getNode(memberId);
     fallbackOrder += 10;
-    const rowIndex = reorder
-      ? numericSortKey(connection.properties[ORDERED_PROPERTY_DEFAULT], fallbackOrder)
-      : evalRows.length;
+    const rowIndex = !reorder
+      ? evalRows.length
+      : sequenceProjection
+        ? await sequenceEdgeOrder(db, memberId, sequenceProjection)
+        : numericSortKey(connection.properties[ORDERED_PROPERTY_DEFAULT], fallbackOrder);
     evalRows.push({
       nodeId: memberId,
       name: page ? titleFromProperties(page.properties) : "Untitled",
@@ -235,13 +260,16 @@ async function finishComposedView(args: {
     scopeId: activeScopeId,
     sequenced: Boolean(composition.sequence),
   };
-  if (composition.scope) {
+  if (composition.scope?.memberToScopeComposite && activeScopeId !== UNASSIGNED_SCOPE_ID) {
+    // Via-groups scopes: new rows join the scope through their group; the direct member → scope
+    // edge is only for rows outside any group.
     presentation.scopeRelationType = memberLinkPerspective(
       databaseId,
       composition.scope.memberToScopeComposite,
       dir,
       `table-presentation "${composition.id}" scope`,
     );
+    if (composition.scope.viaGroups) presentation.scopeViaGroups = true;
   }
   if (composition.groups) {
     presentation.groupCompositeType = composition.groups.memberToGroupComposite;
@@ -296,22 +324,37 @@ async function buildComposedDatabaseViewSql(
   let activeScopeId: string | undefined;
   let tabs: DatabaseViewDetail["tabs"];
 
-  if (composition.scope) {
-    const scopeProjectionType = memberLinkPerspective(
-      databaseId,
-      composition.scope.memberToScopeComposite,
-      dir,
-      `table-presentation "${composition.id}" scope`,
-    );
+  const scopeSource = scopeProjections(composition, databaseId, dir);
+  if (composition.scope && scopeSource) {
     const scopeRows = await listDistinctSetMemberScopeIds(db, databaseId, {
       projections,
-      scopeProjectionType,
+      scopeProjectionType: scopeSource.scopeProjectionType,
+      ...(scopeSource.viaGroupProjectionType
+        ? { viaGroupProjectionType: scopeSource.viaGroupProjectionType }
+        : {}),
+      ...(scopeSource.directProjectionType
+        ? { directProjectionType: scopeSource.directProjectionType }
+        : {}),
       scopeOrderProjectionTypes: orderedSetMemberProjectionTypes(dir),
+      ...(composition.scope.sortProperty
+        ? { scopeSortProperty: composition.scope.sortProperty }
+        : {}),
     });
     const scopes: RelationScopeTab[] = scopeRows.map((row) => ({
       id: row.id,
       name: row.title,
     }));
+    if (scopeSource.viaGroupProjectionType) {
+      const unassigned = await listMemberPage(db, databaseId, {
+        projections,
+        scope: memberPageScopeFilter(composition, databaseId, dir, UNASSIGNED_SCOPE_ID),
+        limit: 1,
+        offset: 0,
+      });
+      if (unassigned.total > 0) {
+        scopes.push({ id: UNASSIGNED_SCOPE_ID, name: unassignedScopeTitle(composition) });
+      }
+    }
     tabs = resolveGeneratedTabsFromScopes(scopes, requestedTabId);
     activeScopeId = tabs.activeTabId || undefined;
   } else {
@@ -322,41 +365,14 @@ async function buildComposedDatabaseViewSql(
     };
   }
 
-  const scopeFilter =
-    composition.scope && activeScopeId
-      ? {
-          projectionType: memberLinkPerspective(
-            databaseId,
-            composition.scope.memberToScopeComposite,
-            dir,
-            `table-presentation "${composition.id}" scope`,
-          ),
-          scopeNodeId: activeScopeId,
-        }
-      : undefined;
-
-  const groupsQuery = composition.groups
-    ? {
-        memberToGroupProjectionType: memberLinkPerspective(
-          databaseId,
-          composition.groups.memberToGroupComposite,
-          dir,
-          `table-presentation "${composition.id}" groups`,
-        ),
-        groupTypeDatabaseId: composition.groups.groupTypeDatabaseId,
-        groupSetProjections: projections,
-        groupToScopeProjectionType: composition.groups.groupToScopeComposite
-          ? memberLinkPerspective(
-              composition.groups.groupTypeDatabaseId,
-              composition.groups.groupToScopeComposite,
-              dir,
-              `table-presentation "${composition.id}" groupToScope`,
-            )
-          : undefined,
-        scopeNodeId: activeScopeId,
-        canonicalGroupByTitle: composition.groups.canonicalGroupByTitle !== false,
-      }
-    : undefined;
+  const scopeFilter = memberPageScopeFilter(composition, databaseId, dir, activeScopeId);
+  const groupsQuery = memberPageGroupsQuery(
+    composition,
+    databaseId,
+    dir,
+    projections,
+    activeScopeId,
+  );
 
   const excludeKeys = excludedKeys(composition);
   const { dynamicColumnDefs, hiddenColumnKeys } = await listDynamicColumnDefs(
@@ -408,6 +424,7 @@ async function buildComposedDatabaseViewSql(
         : undefined,
     expressionIndexSorts,
     intrinsicSequence: Boolean(composition.sequence),
+    sequenceProjectionType: sequenceProjectionType(composition, databaseId, dir),
     relationFields: relationFields.length > 0 ? relationFields : undefined,
     limit,
     offset,
@@ -540,7 +557,7 @@ async function buildComposedDatabaseViewLegacy(
     const scopes = await discoverRelationScopes(
       db,
       databaseId,
-      composition.scope,
+      composition,
       dir,
       pathContext,
     );
@@ -564,7 +581,7 @@ async function buildComposedDatabaseViewLegacy(
       !(await memberMatchesScope(
         db,
         memberId,
-        composition.scope,
+        composition,
         activeScopeId,
         databaseId,
         pathContext,
@@ -575,7 +592,12 @@ async function buildComposedDatabaseViewLegacy(
     scopedConnections.push(connection);
   }
 
-  const evalRows = await evalRowsFromMembership(db, scopedConnections, Boolean(composition.sequence));
+  const evalRows = await evalRowsFromMembership(
+    db,
+    scopedConnections,
+    Boolean(composition.sequence),
+    sequenceProjectionType(composition, databaseId, dir),
+  );
 
   const { rows: enrichedRows, dynamicColumnDefs, hiddenColumnKeys } = await applyDynamicProperties(
     db,
@@ -705,13 +727,16 @@ async function buildComposedDatabaseViewLegacy(
     scopeId: activeScopeId,
     sequenced: Boolean(composition.sequence),
   };
-  if (composition.scope) {
+  if (composition.scope?.memberToScopeComposite && activeScopeId !== UNASSIGNED_SCOPE_ID) {
+    // Via-groups scopes: new rows join the scope through their group; the direct member → scope
+    // edge is only for rows outside any group.
     presentation.scopeRelationType = memberLinkPerspective(
       databaseId,
       composition.scope.memberToScopeComposite,
       dir,
       `table-presentation "${composition.id}" scope`,
     );
+    if (composition.scope.viaGroups) presentation.scopeViaGroups = true;
   }
   if (composition.groups) {
     presentation.groupCompositeType = composition.groups.memberToGroupComposite;

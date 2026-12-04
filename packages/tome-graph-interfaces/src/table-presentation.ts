@@ -3,8 +3,27 @@ import type { DatabaseRow } from "./database-view";
 /** Synthetic group id for members with no group association. */
 export const UNASSIGNED_GROUP_ID = "__unassigned__";
 
+/** Synthetic scope tab id for members with no scope (`scope.viaGroups`). */
+export const UNASSIGNED_SCOPE_ID = "__unassigned__";
+
+/**
+ * Scope tabs. Sources:
+ * - `memberToScopeComposite`: each member links to its scope directly;
+ * - `viaGroups`: a member's scope is its group's scope (`groups.groupToScopeComposite`),
+ *   and members with no scope appear under an Unassigned tab;
+ * - both: a member is in its group's scope and in any scope it links to directly
+ *   (e.g. Scene → Part → Product, plus Scene → Product for scenes in no part).
+ */
 export interface RelationScopeLayerConfig {
-  memberToScopeComposite: string;
+  memberToScopeComposite?: string;
+  viaGroups?: boolean;
+  /**
+   * Node property on scope nodes that orders the tabs (numeric ascending, then title).
+   * Unset: ordered set-trait membership `order` of the scope node, then title.
+   */
+  sortProperty?: string;
+  /** Tab title for members with no scope (`viaGroups` only). Default "Unassigned". */
+  unassignedTitle?: string;
   excludeColumnKeys?: string[];
 }
 
@@ -20,10 +39,15 @@ export interface RelationGroupsLayerConfig {
 }
 
 /**
- * Pins an Items table to the intrinsic `ordered`-trait edge sequence and enables
- * row drag-and-drop when the UI supports it (edits edge `order`, not view sorts).
+ * Pins an Items table to an intrinsic edge sequence and enables row drag-and-drop
+ * when the UI supports it (edits edge `order`, not view sorts).
  */
 export interface SequenceLayerConfig {
+  /**
+   * Relationship type whose member-side edge carries `order` (for example member → group,
+   * so order is per group). Unset: the `ordered`-trait set edge into the type table.
+   */
+  memberToSequenceComposite?: string;
   excludeColumnKeys?: string[];
 }
 
@@ -66,6 +90,11 @@ export interface DatabaseViewPresentation {
   scopeId?: string;
   /** Member→scope projection type for create/link. */
   scopeRelationType?: string;
+  /**
+   * The scope normally comes through the row's group (`scope.viaGroups`): `scopeRelationType`
+   * links only rows created outside any group.
+   */
+  scopeViaGroups?: boolean;
   /** Member→group projection type for create/link. */
   groupRelationType?: string;
   /** Group composite association id (for unlink-by-composite). */

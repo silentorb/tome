@@ -506,8 +506,15 @@ export interface MemberPageRelationFieldLink {
 
 /** Optional scope predicate on a member-page read (composition scope layer). */
 export interface MemberPageScopeFilter {
+  /** member → scope, or group → scope when `viaGroupProjectionType` is set. */
   projectionType: string;
   scopeNodeId: string;
+  /** member → group hop before `projectionType` (scope through the member's group). */
+  viaGroupProjectionType?: string;
+  /** With `viaGroupProjectionType`: direct member → scope projection also counted. */
+  directProjectionType?: string;
+  /** With `viaGroupProjectionType`: keep members with no scope (by group or directly). */
+  unassigned?: boolean;
 }
 
 /** Optional group enrichment on a member-page read (composition groups layer). */
@@ -543,6 +550,11 @@ export interface MemberPageQuery {
   relationFields?: MemberPageRelationFieldSelect[];
   /** When true and sorts empty, ORDER BY intrinsic edge `order` then member title. */
   intrinsicSequence?: boolean;
+  /**
+   * Member-side projection type whose edge carries the intrinsic `order` (e.g. member → group).
+   * Unset: the set-trait membership edge.
+   */
+  sequenceProjectionType?: string;
   /** Composition scope layer: keep members linked to this scope node. */
   scope?: MemberPageScopeFilter;
   /** Composition groups layer: resolve group id / group-major order. */
@@ -583,6 +595,12 @@ export interface DistinctSetMemberScopeQuery {
    * (same role as JS `scopeMembershipSortKey`).
    */
   scopeOrderProjectionTypes?: string[];
+  /** member → group hop; `scopeProjectionType` is then group → scope. */
+  viaGroupProjectionType?: string;
+  /** With `viaGroupProjectionType`: direct member → scope projection also counted. */
+  directProjectionType?: string;
+  /** Scope-node property ordering the tabs (numeric); takes precedence over scopeOrderProjectionTypes. */
+  scopeSortProperty?: string;
 }
 
 export interface DistinctSetMemberScopeRow {
@@ -591,7 +609,10 @@ export interface DistinctSetMemberScopeRow {
   sortKey: number;
 }
 
-/** Group headers for a composed presentation (optional scope filter). */
+/**
+ * Group headers for a composed presentation (optional scope filter). In a scope, headers sort by
+ * `order` on the group → scope edge first, then the group's set-membership order, then title.
+ */
 export interface ComposedGroupHeadersQuery {
   groupTypeDatabaseId: string;
   groupSetProjections: SetMemberProjectionPair[];

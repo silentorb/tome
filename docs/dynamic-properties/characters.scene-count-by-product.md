@@ -17,7 +17,7 @@ Dimension-expanded columns: one scene-count column per Product that appears on a
 
 - **Must** consider all character rows in the Characters type table (all is-a incoming relationships to the database).
 - For each character, collect scenes via outgoing `SCENES` relationships.
-- For each scene, read its outgoing `PRODUCT` relationship target (product page id).
+- For each scene, read its product: with `scene_part_composite` + `part_product_composite`, the product of the scene's Part (two hops), plus any direct `scene_product_composite` link (scenes in no Part); otherwise its direct `scene_product_composite` / `PRODUCT` link.
 - **Must** emit one column for each distinct product id that appears on at least one scene linked to **any** character.
 - Products with no scenes linked to any character **must not** produce a column.
 
@@ -47,7 +47,7 @@ Legacy formula **TWOLD Scene count** (`twold_scene_count`). TWOLD becomes one ge
 | --- | --- |
 | Character row | `(character)-[:is-a]->(Characters DB)` |
 | Scene link | `(character)-[:SCENES]->(scene)` |
-| Product scope | `(scene)-[:PRODUCT]->(product)` |
+| Product scope | `(scene)-[:Part]->(part)<-[:Parts]-(product)` (two hops), or legacy `(scene)-[:PRODUCT]->(product)` |
 | Product title | `product.properties.title` |
 
 Known product: **TWOLD** — `e028aa0786f5449984a4f497c1d746fa`
@@ -65,7 +65,8 @@ James has 113 total scenes; 28 of those scenes have `PRODUCT → TWOLD`.
 - **resolver_id:** `characters.sceneCountByProduct`
 - **Overlay params:**
   - `characters_scene_composite`: composite type for character↔scene links (e.g. `"scenes_characters"`)
-  - `scene_product_composite`: composite type for scene↔product links (e.g. `"scenes_product"`)
+  - `scene_part_composite` + `part_product_composite`: relationship types for scene↔part and part↔product; when both are set the product is reached through the part (Marloth)
+  - `scene_product_composite`: composite type for direct scene↔product links; alongside the part path, it covers scenes in no part (Marloth)
   - `scenes_edge_label`: legacy unidirectional SCENES label (e.g. `"SCENES"`)
   - `product_edge_label`: legacy unidirectional PRODUCT label (e.g. `"PRODUCT"`)
   - `hide_legacy_keys`: column keys to hide from stored scalars (e.g. `["twold_scene_count"]`)

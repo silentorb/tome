@@ -8,9 +8,9 @@
 | --- | --- |
 | `scope` | Generated tabs, one per related scope node; rows filter to the active scope |
 | `groups` | Rows partition into subsections keyed by a relation to a group type table |
-| `sequence` | Pin rows to the intrinsic `ordered`-trait edge `order` sequence; enable drag-and-drop that **edits those edges** |
+| `sequence` | Pin rows to an intrinsic edge `order` sequence (the `ordered`-trait set edge, or a named story relationship); enable drag-and-drop that **edits those edges** |
 
-The result is still a **database section** (`DatabaseViewDetail`) — layers add `groups` and `presentation` metadata rather than producing a separate section type. Marloth's Scenes Items table uses all three: scenes scoped by book (Product), grouped by Part, and sequenced.
+The result is still a **database section** (`DatabaseViewDetail`) — layers add `groups` and `presentation` metadata rather than producing a separate section type. Marloth's Scenes Items table uses all three: scenes scoped by book (Product) **through their Part**, grouped by Part, and sequenced by `order` on each Scene → Part edge.
 
 Intrinsic sequence is **not** view sorting: `ViewSortSpec` / column sorts use the same view plumbing as tabs and may persist in `views.json`, but they do not rewrite edge `order`. The `sequence` layer forces the shared Items member-page path to use intrinsic edge order (`intrinsicSequence`) and sets `presentation.sequenced`.
 
@@ -30,12 +30,17 @@ For graph storage basics, read [tome-db.md](./tome-db.md). For view tabs and vie
 
 - Presentation layers **must** be defined on a generated view record in `content/model/views.json` (`presentation`); there is no UI for adding compositions.
 - The type table is the view's `nodeId`. Every layer is optional and each layer **must** work without the others; at least one of `scope` / `groups` / `sequence` **must** be present.
-- Intrinsic sequence **must** be stored in the `order` property on **ordered set-trait** edges (default key from the `ordered` trait). It **must** be treated as metadata: excluded from columns and never editable as a field cell.
+- Intrinsic sequence **must** be stored in the `order` property on **ordered set-trait** edges (default key from the `ordered` trait), or, with `sequence.memberToSequenceComposite`, on the member's edge of that relationship type. It **must** be treated as metadata: excluded from columns and never editable as a field cell.
 - Each layer **may** declare `excludeColumnKeys`; the presentation **may** declare its own. All of them union into the hidden column set, because scope tabs, group headings, and drag handles replace the columns they stand in for. Optional view `properties` remain a separate UI allowlist.
 
 ### `scope` layer
 
-- `memberToScopeComposite` is the association between a row and its scope node.
+- The scope source **must** be one or both of:
+  - `memberToScopeComposite`: the association between a row and its scope node;
+  - `viaGroups: true`: a row's scope is its group's scope (`groups.groupToScopeComposite`, which is then required).
+  - Both: a row is in its group's scope **and** in any scope it links to directly. Marloth uses this: a scene's book is its Part's Product, and a scene in no Part links to its Product directly (Scene → Product). Such rows show in the scope tab under the Unassigned group.
+- With `viaGroups`, rows with no scope (no scoped group and no direct link) **must** appear under a synthetic `__unassigned__` tab (`UNASSIGNED_SCOPE_ID`), titled `unassignedTitle` (default "Unassigned"), listed last and only when such rows exist. Adding a row in a via-groups scope writes only the row → group edge; with a direct link as well, `presentation.scopeRelationType` is set with `scopeViaGroups: true`, and the editor writes the row → scope edge only for rows added to the Unassigned group.
+- `sortProperty` (optional) sorts tabs by that scope-node property, numerically, then by title. Without it tabs sort by the scope node's ordered-set `order`, then title.
 - At read time the host **must** resolve that composite to the matching table-schema relation column key on the type table (`nodeId`), then hop via Imp semantic bind (`semanticPathFromAnchorGraph` + `executeImp`). Missing or ambiguous columns **must** fail loudly — there is no composite-SQL fallback for related-id hops.
 - Tabs **must** be generated from the scope nodes that actually have rows; the first tab is active by default.
 - Rows **must** filter to the active scope.
@@ -45,19 +50,20 @@ For graph storage basics, read [tome-db.md](./tome-db.md). For view tabs and vie
 
 - `memberToGroupComposite` links a row to its group node; `groupTypeDatabaseId` is the group type table.
 - Related-id hops for row→group and optional `groupToScopeComposite` **must** use the same Imp semantic path pipeline (column key on the appropriate start type).
-- Group headers **must** sort by the group's own ordered-set edge `order`, with the `unassignedGroupTitle` group always last.
+- Group headers **must** sort by the group's own ordered-set edge `order`, with the `unassignedGroupTitle` group always last. When a scope is active and `groupToScopeComposite` is set, the `order` on the group → scope edge (e.g. a Part's place in its book) wins over the set order.
 - `groupToScopeComposite` (optional) restricts visible groups to those linked to the active scope.
 - `canonicalGroupByTitle` (default on) resolves a row's group by title when import created duplicate group nodes.
-- Grouping is a **display dimension only**. With `sequence` enabled, all rows in the scope share one intrinsic sequence; groups partition that sequence rather than defining their own.
+- Grouping is a **display dimension only** when the sequence lives on the set edge: all rows in the scope share one intrinsic sequence, and groups partition it. When `sequence.memberToSequenceComposite` is the row → group relationship, each group carries its own sequence on its row edges.
 - Rows with no group relation **must** appear in the synthetic `__unassigned__` group.
 
 ### `sequence` layer
 
 - Rows **must** sort by the intrinsic edge `order` property (server-provided via member-page `intrinsicSequence`). Column header / view sorts are not offered for sequenced tables.
+- `memberToSequenceComposite` (optional) names the relationship type whose member-side edge carries `order` (member-page `sequenceProjectionType`). Unset, order lives on the ordered set edge. Rows without that edge sort last.
 - Intrinsic `order` is stored as a string on the edge; the SQL member-page path **must** sort it **numerically** (`CAST(… AS REAL)`), not as TEXT, so values like `"100"` do not precede `"20"`.
 - Users **must** be able to drag a row within its group to change the sequence, and to a different group to change the group relation.
 - Dropping onto the `__unassigned__` group **must** remove the group relation.
-- The editor may submit only the **loaded window prefix** of row ids. `rewriteDatabaseSequence` **must** expand that prefix into the full active-scope member sequence (prefix rearrangement + unloaded remainder), then rewrite sparse integer order values (`10, 20, 30, …`) across that full scoped list via `applySparseSequenceRewrite` (per-row edge resolve).
+- The editor may submit only the **loaded window prefix** of row ids. `rewriteDatabaseSequence` **must** expand that prefix into the full active-scope member sequence (prefix rearrangement + unloaded remainder), then rewrite sparse integer order values (`10, 20, 30, …`) across that full scoped list via `applySparseSequenceRewrite` (per-row edge resolve), or `applySparseSequenceRewriteOnEdges` on each row's `memberToSequenceComposite` edge. A `groupChange` **must** apply (and sync) before the renumbering, so a moved row's new group edge receives its order. Order values are written as strings; the SQL cache promotes `order` only when it is text.
 - Post-write cache sync (`syncAfterWrite`) **must** wait for / queue behind in-flight expands — never silently skip — so the PATCH response’s `getDatabaseViewDetail` reflects the new orders.
 
 ### Editor UI
@@ -88,9 +94,9 @@ The original design shipped a dedicated `ordered-collection` node-page section w
 
 Legacy tooling required manual juggling of an Order column. The `sequence` layer pins the table to intrinsic edge order and uses drag-and-drop to edit that graph data without exposing implementation details as a column.
 
-### Scope-wide order with group partitioning
+### Order on story edges
 
-For Marloth, scene order is meaningful per book. Parts organize narrative structure but do not define separate sequences — a scene's position in Part 3 still reflects its place in the book's overall timeline.
+Order on an ordered type-table membership is a global position in a type table, but its meaning is narrative. Marloth stores a scene's order on its Scene → Part edge and a Part's order on its Product → Part edge; a book's order is its Parts' order, then each Part's scenes. Typing stays a single bare is-a edge, and the scene's book is derived from its Part, so it can't drift. Moving a scene to another Part is still one drag; reordering across Parts is a move plus a reorder.
 
 ### Config in git-tracked JSON
 

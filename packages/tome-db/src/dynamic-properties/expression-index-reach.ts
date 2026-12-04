@@ -66,6 +66,7 @@ export function collectExpressionIndexReachTypes(
       if (spec.reachFallback) addReachSpecTypes(out, spec.reachFallback, params);
       addReachSpecTypes(out, spec.relatedPrimary, params);
       if (spec.relatedFallback) addReachSpecTypes(out, spec.relatedFallback, params);
+      for (const hop of spec.relatedPath ?? []) addReachSpecTypes(out, hop, params);
       break;
     case "sumEnumWeightAlong":
       addReachSpecTypes(out, spec.reachPrimary, params);

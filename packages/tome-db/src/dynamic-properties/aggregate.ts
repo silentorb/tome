@@ -38,6 +38,8 @@ export type DynAggregateSpec =
       reachFallback?: ReachSpec;
       relatedPrimary: ReachSpec;
       relatedFallback?: ReachSpec;
+      /** Multi-hop path counted alongside relatedPrimary (each hop's composite param). */
+      relatedPath?: ReachSpec[];
     }
   | {
       kind: "sumEnumWeightAlong";
@@ -80,6 +82,11 @@ export const COLUMN_SET_AGGREGATE_BY_RESOLVER: Readonly<Record<string, DynAggreg
     reachFallback: { kind: "projection", paramKey: "scenes_edge_label" },
     relatedPrimary: { kind: "composite", paramKey: "scene_product_composite" },
     relatedFallback: { kind: "projection", paramKey: "product_edge_label" },
+    // Scene → Part → Product, plus direct Scene → Product for scenes in no part.
+    relatedPath: [
+      { kind: "composite", paramKey: "scene_part_composite" },
+      { kind: "composite", paramKey: "part_product_composite" },
+    ],
   },
 };
 

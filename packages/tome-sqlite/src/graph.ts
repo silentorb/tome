@@ -1602,14 +1602,26 @@ export class GraphDatabase {
 
     const scopeType = query.scopeProjectionType?.trim();
     if (!scopeType) return [];
+    const viaGroupType = query.viaGroupProjectionType?.trim();
+    const directType = viaGroupType ? query.directProjectionType?.trim() : undefined;
 
     const orderTypes = (query.scopeOrderProjectionTypes ?? [])
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
+    const sortProperty = query.scopeSortProperty?.trim();
 
     let orderExpr = "999";
     const orderParams: SQLQueryBindings[] = [];
-    if (orderTypes.length > 0) {
+    if (sortProperty) {
+      // Node property on the scope node (JSON-encoded EAV value), numeric ascending.
+      orderExpr = `COALESCE(
+        (SELECT CAST(json_extract(np.value, '$') AS REAL) FROM node_properties np
+         WHERE np.node_id = s.scope_id AND np.key = ?
+           AND trim(CAST(json_extract(np.value, '$') AS TEXT)) <> ''),
+        999
+      )`;
+      orderParams.push(sortProperty);
+    } else if (orderTypes.length > 0) {
       const placeholders = orderTypes.map(() => "?").join(", ");
       orderExpr = `COALESCE(
         (SELECT rp."order" FROM relationship_projections rp
@@ -1621,9 +1633,26 @@ export class GraphDatabase {
       orderParams.push(...orderTypes);
     }
 
-    const titleSql = `COALESCE(NULLIF(n.title, ''), NULLIF(n.alias, ''), 'Untitled')`;
-    const sql = `${membership.sql},
-      scopes AS (
+    // Direct: member —scopeType→ scope. Via groups: member —viaGroup→ group —scopeType→ scope.
+    const scopesSql = viaGroupType
+      ? `scopes AS (
+        SELECT DISTINCT gs.target_node_id AS scope_id
+        FROM members m
+        INNER JOIN relationship_projections mg
+          ON mg.source_node_id = m.member_id AND mg.type = ?
+        INNER JOIN relationship_projections gs
+          ON gs.source_node_id = mg.target_node_id AND gs.type = ?${
+          directType
+            ? `
+        UNION
+        SELECT ds.target_node_id AS scope_id
+        FROM members m
+        INNER JOIN relationship_projections ds
+          ON ds.source_node_id = m.member_id AND ds.type = ?`
+            : ""
+        }
+      )`
+      : `scopes AS (
         SELECT DISTINCT sp.target_node_id AS scope_id
         FROM members m
         INNER JOIN relationship_projections sp
@@ -1633,7 +1662,14 @@ export class GraphDatabase {
         FROM members m
         INNER JOIN relationship_projections sp
           ON sp.target_node_id = m.member_id AND sp.type = ?
-      )
+      )`;
+    const scopeParams: SQLQueryBindings[] = viaGroupType
+      ? [viaGroupType, scopeType, ...(directType ? [directType] : [])]
+      : [scopeType, scopeType];
+
+    const titleSql = `COALESCE(NULLIF(n.title, ''), NULLIF(n.alias, ''), 'Untitled')`;
+    const sql = `${membership.sql},
+      ${scopesSql}
       SELECT s.scope_id AS id,
              ${titleSql} AS title,
              ${orderExpr} AS sort_key
@@ -1645,8 +1681,7 @@ export class GraphDatabase {
       .prepare(sql)
       .all(
         ...asSqliteBindings(membership.params),
-        scopeType,
-        scopeType,
+        ...scopeParams,
         ...orderParams,
       ) as {
       id: string;
@@ -1686,15 +1721,23 @@ export class GraphDatabase {
       : "";
 
     const titleSql = `COALESCE(NULLIF(n.title, ''), NULLIF(n.alias, ''), 'Untitled')`;
+    // In a scope, the group → scope edge's `order` (e.g. a Part's place in its book) wins.
+    const scopeEdgeOrderSql = filterByScope
+      ? `(SELECT CAST(gso."order" AS REAL) FROM relationship_projections gso
+          WHERE gso.source_node_id = m.member_id AND gso.type = ? AND gso.target_node_id = ?
+            AND gso."order" IS NOT NULL
+          ORDER BY CAST(gso."order" AS REAL) ASC LIMIT 1),`
+      : "";
     const sortKeySql = `COALESCE(
-      (SELECT rp."order" FROM relationship_projections rp
+      ${scopeEdgeOrderSql}
+      (SELECT CAST(rp."order" AS REAL) FROM relationship_projections rp
        WHERE rp.source_node_id = m.member_id AND rp.target_node_id = ?
          AND rp."order" IS NOT NULL
-       ORDER BY rp."order" ASC LIMIT 1),
-      (SELECT rp."order" FROM relationship_projections rp
+       ORDER BY CAST(rp."order" AS REAL) ASC LIMIT 1),
+      (SELECT CAST(rp."order" AS REAL) FROM relationship_projections rp
        WHERE rp.target_node_id = m.member_id AND rp.source_node_id = ?
          AND rp."order" IS NOT NULL
-       ORDER BY rp."order" ASC LIMIT 1),
+       ORDER BY CAST(rp."order" AS REAL) ASC LIMIT 1),
       999
     )`;
 
@@ -1707,11 +1750,11 @@ export class GraphDatabase {
       ${scopeFilterSql}
       ORDER BY sort_key ASC, title COLLATE NOCASE ASC, m.member_id ASC`;
 
-    const params: SQLQueryBindings[] = [
-      ...asSqliteBindings(membership.params),
-      groupSetId,
-      groupSetId,
-    ];
+    const params: SQLQueryBindings[] = [...asSqliteBindings(membership.params)];
+    if (filterByScope && scopeType && scopeId) {
+      params.push(scopeType, scopeId);
+    }
+    params.push(groupSetId, groupSetId);
     if (filterByScope && scopeType && scopeId) {
       params.push(scopeType, scopeId, scopeType, scopeId);
     }

@@ -1,4 +1,5 @@
 import type { RelationshipReadStore } from "./graph-store/relationship-read";
+import { listRelationshipsFromSource } from "./graph-store/relationship-read";
 import type { Properties, Relationship } from "tome-graph-interfaces";
 import type { TomeWriteContext } from "./content/write-context";
 import { loadRelationshipTypesFromContent } from "tome-flatfile";
@@ -133,6 +134,31 @@ export async function applySparseSequenceRewrite(
       edge.targetNodeId,
       edge.type,
       { [property]: String(newOrder) },
+    );
+  }
+}
+
+/**
+ * Rewrite sparse integer `order` values on each row's edge of a named member-side projection
+ * (`sequence.memberToSequenceComposite`, e.g. member → group). Rows without such an edge are skipped.
+ */
+export async function applySparseSequenceRewriteOnEdges(
+  ctx: TomeWriteContext,
+  memberProjection: string,
+  orderedRowIds: string[],
+): Promise<void> {
+  const store = ctx.graphStore;
+  for (let index = 0; index < orderedRowIds.length; index++) {
+    const rowId = orderedRowIds[index]!;
+    const edges = await listRelationshipsFromSource(store, rowId, memberProjection);
+    const edge = edges[0];
+    if (!edge) continue;
+    await writeStoreMergeRelationshipProperties(
+      store,
+      edge.sourceNodeId,
+      edge.targetNodeId,
+      edge.type,
+      { order: String((index + 1) * 10) },
     );
   }
 }

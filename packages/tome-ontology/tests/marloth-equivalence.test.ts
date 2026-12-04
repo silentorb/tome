@@ -47,9 +47,8 @@ describe("Marloth AC → BR equivalence", () => {
       );
     }
 
-    const setIds = typesWithTrait(runtime, SET_TRAIT);
-    expect(setIds.length).toBeGreaterThanOrEqual(1);
-    for (const id of setIds) {
+    // Marloth types nodes through core is-a, so it may declare no set-trait types of its own.
+    for (const id of typesWithTrait(runtime, SET_TRAIT)) {
       expect(hasTrait(runtime, { predicateId: id }, SET_TRAIT)).toBe(true);
     }
     for (const id of typesWithTrait(runtime, ORDERED_TRAIT)) {

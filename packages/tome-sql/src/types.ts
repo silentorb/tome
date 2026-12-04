@@ -13,7 +13,19 @@ export type BoundExpr = {
 export type MembershipQueryIntent = {
   setId: string;
   projections: { setProjection: string; memberProjection: string }[];
-  scope?: { projectionType: string; scopeNodeId: string };
+  /**
+   * Scope filter. Direct: member —projectionType→ scopeNodeId. With `viaGroupProjectionType`:
+   * member —viaGroupProjectionType→ group —projectionType→ scopeNodeId, or (when set)
+   * member —directProjectionType→ scopeNodeId. `unassigned` keeps
+   * members with no such path (scopeNodeId is ignored).
+   */
+  scope?: {
+    projectionType: string;
+    scopeNodeId: string;
+    viaGroupProjectionType?: string;
+    directProjectionType?: string;
+    unassigned?: boolean;
+  };
   groups?: {
     memberToGroupProjectionType: string;
     groupTypeDatabaseId: string;
@@ -31,6 +43,8 @@ export type MembershipQueryIntent = {
     compositeType?: string;
   }[];
   intrinsicSequence: boolean;
+  /** Member-side projection whose edge `order` drives intrinsic sequence (else the set edge). */
+  sequenceProjectionType?: string;
   memberIds?: readonly string[];
   limit: number | null;
   offset: number;

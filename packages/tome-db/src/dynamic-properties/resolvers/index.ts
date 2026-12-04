@@ -46,8 +46,32 @@ async function relatedProductIdsFromScene(
   params: Record<string, unknown>,
 ): Promise<string[]> {
   const sceneProductComposite = stringParam(params, "scene_product_composite");
+  const scenePartComposite = stringParam(params, "scene_part_composite");
+  const partProductComposite = stringParam(params, "part_product_composite");
   const productsTableId = stringParam(params, "products_table_id");
   const productLabel = stringParam(params, "product_edge_label");
+
+  // Two hops (a scene's product is its part's product), plus any direct scene → product
+  // link (scenes in no part).
+  if (scenePartComposite && partProductComposite) {
+    const candidates = new Set<string>();
+    for (const toPart of await listRelationshipsForComposite(db, sceneId, scenePartComposite)) {
+      const partId = otherEndpoint(toPart, sceneId);
+      for (const toProduct of await listRelationshipsForComposite(db, partId, partProductComposite)) {
+        candidates.add(otherEndpoint(toProduct, partId));
+      }
+    }
+    if (sceneProductComposite) {
+      for (const toProduct of await listRelationshipsForComposite(db, sceneId, sceneProductComposite)) {
+        candidates.add(otherEndpoint(toProduct, sceneId));
+      }
+    }
+    if (productsTableId) {
+      const productMembers = new Set(await setMemberIds(db, productsTableId));
+      return [...candidates].filter((id) => productMembers.has(id));
+    }
+    return [...candidates];
+  }
 
   if (sceneProductComposite) {
     const candidates = (await listRelationshipsForComposite(db, sceneId, sceneProductComposite)).map(

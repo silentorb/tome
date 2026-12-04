@@ -1,5 +1,6 @@
 import { relationshipId } from "tome-sqlite";
 import {
+  listRelationshipsFromSource,
   listRelationshipsToTarget,
   readStoreGetRelationship,
   type RelationshipReadStore,
@@ -21,7 +22,7 @@ import type {
   RelationGroupsLayerConfig,
 } from "tome-graph-interfaces";
 import { UNASSIGNED_GROUP_ID } from "tome-graph-interfaces";
-import { numericSortKey, nodeTitle, titleFromProperties } from "./helpers";
+import { memberLinkPerspective, numericSortKey, nodeTitle, titleFromProperties } from "./helpers";
 
 export interface GroupHeader {
   id: string;
@@ -59,6 +60,16 @@ export async function groupsForScope(
   const ctx = pathContext ?? loadSemanticRelatedPathContext(dir);
   const groups: GroupHeader[] = [];
   const [, memberPerspective] = setRoleProjectionTypesForNode(config.groupTypeDatabaseId, dir);
+  // In a scope, `order` on the group → scope edge (a group's place in that scope) sorts first.
+  const groupToScopeProjection =
+    scopeId && config.groupToScopeComposite
+      ? memberLinkPerspective(
+          config.groupTypeDatabaseId,
+          config.groupToScopeComposite,
+          dir,
+          "table-presentation groupToScope",
+        )
+      : undefined;
 
   for (const connection of await listRelationshipsToTarget(
     db,
@@ -77,10 +88,21 @@ export async function groupsForScope(
       if (!scopeIds.includes(scopeId)) continue;
     }
 
+    let sortKey = Number.NaN;
+    if (groupToScopeProjection && scopeId) {
+      for (const edge of await listRelationshipsFromSource(db, groupId, groupToScopeProjection)) {
+        if (edge.targetNodeId !== scopeId) continue;
+        sortKey = numericSortKey(edge.properties[ORDERED_PROPERTY_DEFAULT], Number.NaN);
+        if (Number.isFinite(sortKey)) break;
+      }
+    }
+    if (!Number.isFinite(sortKey)) {
+      sortKey = await groupSortKey(db, groupId, config.groupTypeDatabaseId, dir);
+    }
     groups.push({
       id: groupId,
       title: await nodeTitle(db, groupId),
-      sortKey: await groupSortKey(db, groupId, config.groupTypeDatabaseId, dir),
+      sortKey,
     });
   }
 

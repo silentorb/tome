@@ -594,7 +594,9 @@ export function GroupedDatabaseView({
     async (groupId: string, title: string) => {
       const relations: Array<{ type: string; targetId: string }> = [];
       const orderScopeRelations: Array<{ type: string; targetId: string }> = [];
-      if (presentation?.scopeRelationType && presentation.scopeId) {
+      const scopeThroughGroup =
+        presentation?.scopeViaGroups === true && groupId !== UNASSIGNED_GROUP_ID;
+      if (presentation?.scopeRelationType && presentation.scopeId && !scopeThroughGroup) {
         relations.push({
           type: presentation.scopeRelationType,
           targetId: presentation.scopeId,

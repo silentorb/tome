@@ -12,7 +12,14 @@ export type MemberPageQueryLike = {
     compositeType?: string;
   }[];
   intrinsicSequence?: boolean;
-  scope?: { projectionType: string; scopeNodeId: string };
+  sequenceProjectionType?: string;
+  scope?: {
+    projectionType: string;
+    scopeNodeId: string;
+    viaGroupProjectionType?: string;
+    directProjectionType?: string;
+    unassigned?: boolean;
+  };
   groups?: {
     memberToGroupProjectionType: string;
     groupTypeDatabaseId: string;
@@ -86,10 +93,24 @@ export function analyzeMemberPage(
     mode: query.mode === "ids" ? "ids" : "page",
   };
 
+  const sequenceType = query.sequenceProjectionType?.trim();
+  if (intent.intrinsicSequence && sequenceType) {
+    intent.sequenceProjectionType = sequenceType;
+  }
+
   const scopeType = query.scope?.projectionType?.trim();
-  const scopeId = query.scope?.scopeNodeId?.trim();
-  if (scopeType && scopeId) {
-    intent.scope = { projectionType: scopeType, scopeNodeId: scopeId };
+  const scopeId = query.scope?.scopeNodeId?.trim() ?? "";
+  const viaGroupType = query.scope?.viaGroupProjectionType?.trim();
+  const directType = viaGroupType ? query.scope?.directProjectionType?.trim() : undefined;
+  const unassigned = query.scope?.unassigned === true && Boolean(viaGroupType);
+  if (scopeType && (scopeId || unassigned)) {
+    intent.scope = {
+      projectionType: scopeType,
+      scopeNodeId: unassigned ? "" : scopeId,
+      ...(viaGroupType ? { viaGroupProjectionType: viaGroupType } : {}),
+      ...(directType ? { directProjectionType: directType } : {}),
+      ...(unassigned ? { unassigned: true } : {}),
+    };
   }
 
   const groups = query.groups;

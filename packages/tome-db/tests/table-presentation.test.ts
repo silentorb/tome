@@ -418,7 +418,9 @@ describe("table-presentation", async () => {
 
   test("groupChange to Unassigned removes the group relation", async () => {
     await rewriteDatabaseSequence(fixture.ctx, SCENES_DB, {
-      orderedRowIds: [scene2, scene1],
+      // The previous test moved scene1 to Part 2, so the displayed prefix no longer starts
+      // [scene2, scene1]; an empty prefix keeps the current sequence.
+      orderedRowIds: [],
       tabId: bookA,
       groupChange: { rowId: scene2, targetGroupId: UNASSIGNED_GROUP_ID },
     });
