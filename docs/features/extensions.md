@@ -52,10 +52,32 @@ For contract details: [page-blocks.md](../extensions/page-blocks.md), [searchers
 ### Reload
 
 - `extensions.json` changes **must** invalidate the loader cache (store change events → `CacheSync` + `invalidateExtensionsCache`).
-- Editor API reloads extension modules when config mtime changes (`ExtensionServerRuntime.ensureLoaded()`).
+- Editor API reloads extension modules when config mtime changes (`ExtensionServerRuntime.ensureLoaded()`). It also watches `extensions.json` itself, so a reload (and entering or leaving dormant mode) doesn't wait for a request. Concurrent callers share one in-flight reload.
 - Browser `editor.js` bundles **must** rebuild when the extension package source tree mtime changes (not only when `extensions.json` changes), and responses use `Cache-Control: no-store`.
 - Editor bundles are built in a **subprocess** (not in-process `Bun.build`) so `bun --watch` on the API server does not break bundling.
 - Dev start sets `NODE_PATH` to tome’s `node_modules`, and dependency ensure (`docker/ensure-deps-dev.sh`, run by dev start and `run-in-tome.sh`) re-points **missing or dangling** peer links (`react`, `react-dom`, `@xyflow`, `@types/react*`) under sibling workspace packages such as `imp-graph-view` at tome’s copies (another workbench container may leave absolute links that do not resolve here; `tsc` resolves peers from the package directory, not `NODE_PATH`). Bun’s `import()` prefers a broken local link over `NODE_PATH`, which otherwise surfaces as opaque `Bun.build failed … Bundle failed` for editor modules that pull those peers.
+
+### Loading and dormant mode
+
+Extensions load **all or nothing**. A load, at startup and on each reload:
+
+1. reads `extensions.json` (stage `configuration`),
+2. imports every enabled extension's modules, each within **30 s** (stage `import`),
+3. **builds every editor bundle**, each within **120 s** (stage `editor_bundle`); the builds warm the bundle cache, so `/api/extensions/:id/editor.js` serves them at once,
+4. opens the configured searchers (stage `searcher`) and authentication provider (stage `authentication`).
+
+The new set is staged beside the one in use and swapped in only when every step worked. Requests keep using the current state while a reload runs. During the **first** load, after the cache is synced, health reports `ready: false` with phase `load_extensions` (gated routes return the usual `cache_syncing` 503), so a server is never reported ready with no extensions loaded. Failing imports run one after another, so a startup with several hung imports takes up to 30 s each before it reports dormant mode.
+
+When anything fails, the server goes **dormant**: it stays up just enough to report that it isn't operating, and why.
+
+- `GET /api/health` returns `ready: false` plus `dormant: { reason: "extensions", message, failures: [{ extensionId, stage, message }] }`.
+- Every route that's gated during cache sync returns `503 { "error": "dormant", "dormant": … }`. Sign-in routes do too when a failure has stage `authentication`.
+- The editor shows a "Tome is dormant" panel listing the failures, polls health, and returns to the page once the server operates again.
+- The server logs `[tome-server] dormant: …` with each failure, then `[tome-server] operating again` when it recovers.
+
+A dormant server doesn't retry on its own. It operates again after a reload that works, triggered by an `extensions.json` change, or after a restart. Bun may cache a module that failed to import, so fixing a broken module's **environment** (rather than the configuration) can need a restart. A timed-out import can't be cancelled; it lingers until restart.
+
+The contract is in tome-spec [`web-api.md`](../../../tome-spec/docs/interface/web-api.md) (Readiness → Dormant mode). Implementations without extensions (tome-rust-server) never report it.
 
 ### Out of scope (v1)
 
@@ -155,6 +177,8 @@ bun test packages/tome-db/tests/extensions.test.ts
 bun test packages/tome-editor/tests/extensions
 bun test packages/tome-editor/tests/webview/page-block-menu.test.ts
 bun test packages/tome-server/tests/api/prepare-editor-body-api.test.ts
+bun test packages/tome-server/tests/extensions        # incl. dormant.test.ts
+bun test packages/tome-http/tests/dormant-gate.test.ts
 bun test packages/tome-static-site/tests/extensions
 ```
 
@@ -163,7 +187,9 @@ bun test packages/tome-static-site/tests/extensions
 | Module | Responsibility |
 | --- | --- |
 | `tome-db/src/extensions/` | Parse/load `extensions.json`, resolve manifest |
-| `tome-server/src/extensions/runtime.ts` | Server-side dynamic import + manifest + prepare-editor-body |
+| `tome-server/src/extensions/runtime.ts` | Server-side dynamic import + manifest + prepare-editor-body; staged reload, load failures, dormant status |
+| `tome-http/src/handler.ts` | Dormant 503 gate and health `dormant` |
+| `tome-editor/src/webview/components/DormantPanel.tsx` | Editor's dormant panel (state in `useCorpora`, reported by `dormant-reporting.ts`) |
 | `tome-editor/src/webview/extensions/` | Slash menu for page blocks |
 | `tome-static-site/src/lib/page-block-html.ts` | HTML pipeline during generate |
 

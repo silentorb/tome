@@ -701,6 +701,30 @@
   color: var(--tome-fg, inherit);
 }
 
+.tome-dormant-failures {
+  margin: 0 0 16px;
+  padding-left: 1.25rem;
+  max-width: 48rem;
+}
+
+.tome-dormant-failures li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.tome-dormant-extension {
+  font-weight: 600;
+}
+
+.tome-dormant-stage {
+  color: var(--tome-muted);
+}
+
+.tome-dormant-message {
+  font-family: var(--tome-mono, ui-monospace, monospace);
+  font-size: 0.85rem;
+}
+
 .tome-app-bar {
   position: sticky;
   top: 0;

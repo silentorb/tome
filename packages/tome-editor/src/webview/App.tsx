@@ -39,7 +39,8 @@ import {
 import { attachStandaloneChromeNavigation } from "./standalone-navigation";
 import { useCorpora } from "./useCorpora";
 import { CacheSyncProgressPanel } from "./components/CacheSyncProgressPanel";
-import { isCacheSyncingError } from "../shared/http-client";
+import { DormantPanel } from "./components/DormantPanel";
+import { isCacheSyncingError, isServerDormantError } from "../shared/http-client";
 import {
   readGraphExplorerLayerDepth,
   readGraphExplorerMode,
@@ -124,6 +125,7 @@ function AppInner({ api: baseApi }: { api: ReturnType<typeof createEditorApi> })
     error: workspaceError,
     cacheSync,
     setCacheSync,
+    dormant,
     refreshWorkspace,
     setActiveCorpus,
   } = useCorpora(baseApi);
@@ -545,7 +547,7 @@ function AppInner({ api: baseApi }: { api: ReturnType<typeof createEditorApi> })
   );
 
   const bootstrap = useCallback(async () => {
-    if (!userSettingsReady || !workspace || cacheSync) return;
+    if (!userSettingsReady || !workspace || cacheSync || dormant) return;
     try {
       const home = await api.getHomeId(activeCorpusId ?? undefined);
       setHomeId(home);
@@ -562,6 +564,8 @@ function AppInner({ api: baseApi }: { api: ReturnType<typeof createEditorApi> })
         setError(null);
         return;
       }
+      // Dormant mode is already reported (dormant-reporting) and shown in its own panel.
+      if (isServerDormantError(err)) return;
       setError(
         err instanceof Error
           ? err.message
@@ -572,6 +576,7 @@ function AppInner({ api: baseApi }: { api: ReturnType<typeof createEditorApi> })
     activeCorpusId,
     api,
     cacheSync,
+    dormant,
     hydrateFromLocation,
     setCacheSync,
     userSettingsReady,
@@ -911,7 +916,9 @@ function AppInner({ api: baseApi }: { api: ReturnType<typeof createEditorApi> })
         onQuickLinksReorder={reorderQuickLinks}
       />
       <div className={`tome-main${view === "graph-explorer" ? " tome-main-graph" : ""}`}>
-        {cacheSync ? (
+        {dormant ? (
+          <DormantPanel status={dormant} />
+        ) : cacheSync ? (
           <CacheSyncProgressPanel status={cacheSync} />
         ) : workspaceError ? (
           <div className="tome-error">{workspaceError}</div>

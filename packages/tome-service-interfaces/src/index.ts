@@ -28,6 +28,31 @@ export type CacheSyncPublicStatus = {
   message?: string;
 };
 
+/** What failed while loading an extension. */
+export type ExtensionLoadStage =
+  | "configuration"
+  | "import"
+  | "editor_bundle"
+  | "searcher"
+  | "authentication";
+
+export type ExtensionLoadFailure = {
+  extensionId: string;
+  stage: ExtensionLoadStage;
+  message: string;
+};
+
+/**
+ * Dormant mode: something the server needs in order to operate failed to load, so it
+ * runs just enough to report why (health + 503 on gated routes) until a reload succeeds
+ * after an external fix.
+ */
+export type DormantStatus = {
+  reason: "extensions";
+  message: string;
+  failures: ExtensionLoadFailure[];
+};
+
 /** LCD session store port for HTTP identity (implemented by tome-http). */
 export type TomeSessionStorePort = {
   create(input: {
@@ -90,6 +115,8 @@ export interface TomeServiceHost {
   options: TomeServiceModuleOptions;
   /** Present while startup cache sync may still be running. */
   getCacheSyncStatus?: () => CacheSyncPublicStatus;
+  /** Non-null while the server is dormant (see DormantStatus). */
+  getDormantStatus?: () => DormantStatus | null;
   /** Shared session store for HTTP identity + authentication providers. */
   sessionStore?: TomeSessionStorePort;
   /** Opened authentication provider when an authentication-provider extension is loaded. */

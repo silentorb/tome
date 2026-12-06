@@ -532,6 +532,7 @@ export async function startConfiguredServices(
   config: TomeServerConfig = loadServerConfig(),
   hostExtras?: {
     getCacheSyncStatus?: () => CacheSyncPublicStatus;
+    getDormantStatus?: () => import("tome-service-interfaces").DormantStatus | null;
     /** Cache SQLite path — forwarded into HTTP options for profiling DB neighbor derivation. */
     cacheDbPath?: string;
     sessionStore?: import("tome-service-interfaces").TomeSessionStorePort;
@@ -564,6 +565,7 @@ export async function startConfiguredServices(
       services: graph,
       options,
       getCacheSyncStatus: hostExtras?.getCacheSyncStatus,
+      getDormantStatus: hostExtras?.getDormantStatus,
       sessionStore: hostExtras?.sessionStore,
       getAuthenticationProvider: hostExtras?.getAuthenticationProvider,
       getAuthorizer: hostExtras?.getAuthorizer,

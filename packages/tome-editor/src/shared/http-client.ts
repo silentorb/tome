@@ -5,4 +5,6 @@ export {
   DEFAULT_API_BASE_URL,
   CacheSyncingError,
   isCacheSyncingError,
+  ServerDormantError,
+  isServerDormantError,
 } from "tome-http/client";

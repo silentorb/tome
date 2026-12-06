@@ -114,6 +114,8 @@ function buildGraphServices(
   services: TomeGraphServices;
   extensionsReady: Promise<void>;
   getAuthenticationProvider: () => import("tome-interfaces/authentication").AuthenticationProvider | null;
+  getDormantStatus: () => import("tome-service-interfaces").DormantStatus | null;
+  startWatchingConfig: () => void;
 } {
   if (options?.startWatching !== false) {
     writeCtx.graphStore.startWatching();
@@ -135,6 +137,8 @@ function buildGraphServices(
     },
     options?.authenticationHooks,
     options?.authorization,
+    // Every successful reload may open new searchers; point the graph store at them.
+    { onReloaded: () => syncSearchIntoGraphStore() },
   );
 
   const syncSearchIntoGraphStore = () => {
@@ -155,14 +159,14 @@ function buildGraphServices(
     }
   };
 
-  const extensionsReady = extensions
-    .ensureLoaded()
-    .then(() => {
-      syncSearchIntoGraphStore();
-    })
-    .catch((err: unknown) => {
-      console.error("[tome-extensions] failed to load:", err);
-    });
+  // Settles after the first load whatever its outcome: load failures put the runtime
+  // into dormant mode (getDormantStatus) rather than rejecting.
+  const extensionsReady = extensions.ensureLoaded().catch((err: unknown) => {
+    console.error("[tome-extensions] failed to load:", err);
+  });
+  if (options?.startWatching !== false) {
+    extensions.startWatchingConfig();
+  }
 
   const schema = async (): Promise<SchemaFile> => {
     if (typeof graphStore.readSchema === "function") {
@@ -670,6 +674,7 @@ function buildGraphServices(
       return extensions.bundleEditorModule(extensionId);
     },
     async close() {
+      extensions.stopWatchingConfig();
       await writeCtx.graphStore.close();
     },
   };
@@ -678,6 +683,8 @@ function buildGraphServices(
     services,
     extensionsReady: extensionsReady.then(() => undefined),
     getAuthenticationProvider: () => extensions.getAuthenticationProvider(),
+    getDormantStatus: () => extensions.getDormantStatus(),
+    startWatchingConfig: () => extensions.startWatchingConfig(),
   };
 }
 
@@ -708,9 +715,11 @@ export type DeferredTomeGraphServices = {
   services: TomeGraphServices;
   writeCtx: TomeWriteContext;
   startWatching: () => void;
-  /** Resolves when extension modules (including searcher) have loaded. */
+  /** Settles after the first extension load, successful or not (see getDormantStatus). */
   extensionsReady: Promise<void>;
   getAuthenticationProvider: () => import("tome-interfaces/authentication").AuthenticationProvider | null;
+  /** Non-null while extensions failed to load (dormant mode). */
+  getDormantStatus: () => import("tome-service-interfaces").DormantStatus | null;
 };
 
 /**
@@ -756,9 +765,13 @@ export async function openTomeGraphServicesDeferred(
   return {
     services: built.services,
     writeCtx,
-    startWatching: () => writeCtx!.graphStore.startWatching(),
+    startWatching: () => {
+      writeCtx!.graphStore.startWatching();
+      built.startWatchingConfig();
+    },
     extensionsReady: built.extensionsReady,
     getAuthenticationProvider: built.getAuthenticationProvider,
+    getDormantStatus: built.getDormantStatus,
   };
 }
 

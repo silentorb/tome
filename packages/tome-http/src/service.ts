@@ -112,6 +112,7 @@ export function createTomeHttpService(): TomeServiceModule {
       }
       handler = createApiHandler(host.services, settingsStore, {
         getCacheSyncStatus: host.getCacheSyncStatus,
+        getDormantStatus: host.getDormantStatus,
         sessionStore: host.sessionStore,
         getAuthenticationProvider: host.getAuthenticationProvider,
         getAuthorizer: host.getAuthorizer,

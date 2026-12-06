@@ -14,6 +14,7 @@ import { InMemorySessionStore, sessionCookieHeader } from "tome-http";
 import { createCanEditNodesEvaluator } from "./authorization/can-edit-nodes-policy";
 import { AuthorizationRegistry } from "./authorization/registry";
 import { openTomeGraphServicesDeferred } from "./graph-services";
+import type { CacheSyncPublicStatus } from "tome-service-interfaces";
 import { createAccountNodeValidator } from "./identity/account-validation";
 import {
   contentHasIdpBindingType,
@@ -154,6 +155,9 @@ export async function startTomeServer(options?: {
   });
   authorizationRegistry.resetAndApplyBuiltIns(config.authorization);
 
+  // Until the first extension load settles (operating or dormant), the server isn't
+  // ready even when the cache is: report it as a startup phase, not as ready.
+  let extensionsSettled = false;
   const deferred = await openTomeGraphServicesDeferred(
     flatfileStore
       ? { store: flatfileStore, cache: session.writeContext.cache }
@@ -184,7 +188,8 @@ export async function startTomeServer(options?: {
   );
 
   const started = await startConfiguredServices(deferred.services, rawConfig, {
-    getCacheSyncStatus: () => syncStatus.getStatus(),
+    getCacheSyncStatus: () => startupStatus(syncStatus.getStatus(), extensionsSettled),
+    getDormantStatus: () => deferred.getDormantStatus(),
     cacheDbPath: dbPath,
     sessionStore,
     getAuthenticationProvider: () => deferred.getAuthenticationProvider(),
@@ -204,6 +209,7 @@ export async function startTomeServer(options?: {
     console.log("[tome-server] SoT-only session (no CacheSync)…");
   }
   await deferred.extensionsReady;
+  extensionsSettled = true;
   syncStatus.markReady();
   // Observers already installed by SyncGraphWire — do not subscribeStoreToCacheSync again.
   deferred.startWatching();
@@ -228,4 +234,18 @@ function syncGraphFromConfig(value: unknown): Graph | undefined {
   const file = parseImpFile(value);
   assertImpFileSections(file, ["nodes", "edges"]);
   return impFileGraph(file);
+}
+
+/** Startup readiness: cache sync status, held at `load_extensions` until extensions settle. */
+export function startupStatus(
+  status: CacheSyncPublicStatus,
+  extensionsSettled: boolean,
+): CacheSyncPublicStatus {
+  if (!status.ready || extensionsSettled) return status;
+  return {
+    ready: false,
+    syncing: true,
+    phase: "load_extensions",
+    message: "loading extensions…",
+  };
 }

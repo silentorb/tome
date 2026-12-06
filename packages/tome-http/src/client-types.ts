@@ -31,6 +31,12 @@ export interface TomeCorpusPublic {
   workspace: WorkspacePublic;
 }
 
+export type {
+  DormantStatus,
+  ExtensionLoadFailure,
+  ExtensionLoadStage,
+} from "tome-service-interfaces";
+
 /** `/api/health` payload (includes cache-sync readiness while startup sync runs). */
 export type ApiHealth = {
   ok: true;
@@ -41,6 +47,8 @@ export type ApiHealth = {
   current?: number;
   total?: number;
   message?: string;
+  /** Present while the server is dormant (extensions failed to load). */
+  dormant?: import("tome-service-interfaces").DormantStatus;
 };
 
 export type {

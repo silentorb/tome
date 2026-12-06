@@ -15,6 +15,8 @@ export type EditorBundleBuildResult =
 export async function buildEditorBundleInSubprocess(
   extensionId: string,
   entrypoint: string,
+  /** Kill the build and report a failure after this long (default 120s). */
+  timeoutMs = 120_000,
 ): Promise<EditorBundleBuildResult> {
   const workDir = mkdtempSync(join(tmpdir(), `tome-ext-${extensionId}-`));
   const resultPath = join(workDir, "result.json");
@@ -95,11 +97,26 @@ await Bun.write(resultPath, JSON.stringify({ ok: true, js, css }));
       cwd: process.cwd(),
       env: { ...process.env, NODE_PATH: nodePath },
     });
-    const [stdout, stderr, exitCode] = await Promise.all([
+    // Read both pipes while the build runs (a full pipe would block it); killing the
+    // process on timeout closes them, so the reads settle either way.
+    const output = Promise.all([
       new Response(proc.stdout).text(),
       new Response(proc.stderr).text(),
-      proc.exited,
     ]);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      proc.kill();
+    }, timeoutMs);
+    const exitCode = await proc.exited;
+    clearTimeout(timer);
+    const [stdout, stderr] = await output;
+    if (timedOut) {
+      return {
+        ok: false,
+        error: `Editor bundle build for ${extensionId} timed out after ${timeoutMs}ms`,
+      };
+    }
 
     let parsed: EditorBundleBuildResult | null = null;
     try {

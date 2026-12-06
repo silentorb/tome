@@ -1,5 +1,6 @@
 import { createHttpEditorClient } from "../../shared/create-http-editor-client";
 import type { EditorApiClient } from "../../shared/http-client-types";
+import { withDormantReporting } from "../dormant-reporting";
 import {
   navigateStandaloneNode,
   openStandaloneNodeInNewTab,
@@ -22,7 +23,8 @@ function resolveWebviewApiBaseUrl(): string {
 export function createEditorApi(): EditorApi {
   const rest = createHttpEditorClient(resolveWebviewApiBaseUrl());
 
-  return {
+  // Any request that meets dormant mode reports it, so the editor can show why.
+  return withDormantReporting({
     getHealth: rest.getHealth.bind(rest),
     getWorkspace: rest.getWorkspace.bind(rest),
     listCorpora: rest.listCorpora.bind(rest),
@@ -78,5 +80,5 @@ export function createEditorApi(): EditorApi {
       }
       navigateStandaloneNode(nodeId);
     },
-  };
+  });
 }

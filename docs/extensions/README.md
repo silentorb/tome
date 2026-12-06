@@ -17,4 +17,4 @@ Future domains (authorization providers, shell panels, …) add subpaths under `
 3. Each entry exports `register(host)` for that subsystem's host interface.
 4. Register the package in project [`content/model/extensions.json`](../../../marloth-story/content/model/extensions.json).
 
-See [extensions.md](../features/extensions.md) for the registration system.
+See [extensions.md](../features/extensions.md) for the registration system. Extensions load all or nothing: if any fails to import, build its editor bundle or open, the server goes **dormant** and reports why (see [Loading and dormant mode](../features/extensions.md#loading-and-dormant-mode)).

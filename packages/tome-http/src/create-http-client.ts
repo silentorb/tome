@@ -15,6 +15,7 @@ import type { PublicExtensionsManifest } from "tome-graph-interfaces";
 import type { SchemaFile } from "tome-graph-interfaces";
 import type {
   ApiHealth,
+  DormantStatus,
   CreateNodeResponse,
   TomeHttpClient,
   GetNodeOptions,
@@ -54,6 +55,40 @@ export class CacheSyncingError extends Error {
 
 export function isCacheSyncingError(err: unknown): err is CacheSyncingError {
   return err instanceof CacheSyncingError;
+}
+
+/**
+ * Thrown when the API returns 503 because the server is dormant: something it needs in
+ * order to operate (its extensions) failed to load. `dormant` says what and why.
+ */
+export class ServerDormantError extends Error {
+  readonly dormant: DormantStatus;
+
+  constructor(dormant: DormantStatus) {
+    super(dormant.message || "Server is dormant");
+    this.name = "ServerDormantError";
+    this.dormant = dormant;
+  }
+}
+
+export function isServerDormantError(err: unknown): err is ServerDormantError {
+  return err instanceof ServerDormantError;
+}
+
+function parseDormantPayload(text: string): DormantStatus | null {
+  try {
+    const payload = JSON.parse(text) as { error?: string; dormant?: DormantStatus };
+    if (payload.error === "dormant" && payload.dormant && typeof payload.dormant === "object") {
+      return {
+        reason: payload.dormant.reason ?? "extensions",
+        message: payload.dormant.message ?? "",
+        failures: Array.isArray(payload.dormant.failures) ? payload.dormant.failures : [],
+      };
+    }
+  } catch {
+    /* not JSON */
+  }
+  return null;
 }
 
 function parseCacheSyncingPayload(text: string): CacheSyncingErrorFields | null {
@@ -102,6 +137,8 @@ export function createHttpClient(baseUrl: string): TomeHttpClient {
       if (res.status === 503) {
         const syncing = parseCacheSyncingPayload(text);
         if (syncing) throw new CacheSyncingError(syncing);
+        const dormant = parseDormantPayload(text);
+        if (dormant) throw new ServerDormantError(dormant);
       }
       throw new Error(parseApiError(text, res.status));
     }
@@ -635,7 +672,9 @@ export async function waitForApi(baseUrl: string, attempts = 40): Promise<boolea
     try {
       const res = await fetch(`${normalizedBase}/api/health`);
       if (res.ok) {
-        const payload = (await res.json()) as { ready?: boolean };
+        const payload = (await res.json()) as { ready?: boolean; dormant?: unknown };
+        // A dormant server won't become ready by waiting: it needs an external fix.
+        if (payload.dormant) return false;
         // ready === false means listening but cache sync still running
         if (payload.ready !== false) return true;
       }

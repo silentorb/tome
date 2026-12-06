@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import type { TomeCorpusPublic, WorkspacePublic } from "../shared/http-client";
-import { isCacheSyncingError } from "../shared/http-client";
+import type { DormantStatus, TomeCorpusPublic, WorkspacePublic } from "../shared/http-client";
+import { isCacheSyncingError, isServerDormantError } from "../shared/http-client";
+import { subscribeDormant } from "./dormant-reporting";
 import type { EditorApi } from "./api/client";
 import { corpusFromLocation } from "./node-links";
 import type { CacheSyncProgressView } from "./components/CacheSyncProgressPanel";
 import { cacheSyncProgressFromHealth } from "./components/CacheSyncProgressPanel";
 
 const SYNC_POLL_MS = 400;
+/** Dormant mode ends on an external fix, so it is checked less often than cache sync. */
+const DORMANT_POLL_MS = 2000;
 
 function syncProgressFromError(err: {
   phase?: string;
@@ -30,6 +33,7 @@ export function useCorpora(api: EditorApi) {
   const [workspace, setWorkspace] = useState<WorkspacePublic | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cacheSync, setCacheSync] = useState<CacheSyncProgressView | null>(null);
+  const [dormant, setDormant] = useState<DormantStatus | null>(null);
   const [loadGeneration, setLoadGeneration] = useState(0);
 
   const applyCorpus = useCallback((list: TomeCorpusPublic[], corpusId: string | null) => {
@@ -82,6 +86,11 @@ export function useCorpora(api: EditorApi) {
           setError(null);
           return;
         }
+        if (isServerDormantError(err)) {
+          setDormant(err.dormant);
+          setError(null);
+          return;
+        }
         setError(err instanceof Error ? err.message : String(err));
         setCacheSync(null);
       }
@@ -104,6 +113,12 @@ export function useCorpora(api: EditorApi) {
           retryLoad();
           return;
         }
+        if (health.dormant) {
+          // Sync finished, but extensions failed to load: hand over to the dormant panel.
+          setCacheSync(null);
+          setDormant(health.dormant);
+          return;
+        }
         setCacheSync(cacheSyncProgressFromHealth(health));
       } catch {
         /* keep last sync status; retry on next tick */
@@ -123,6 +138,49 @@ export function useCorpora(api: EditorApi) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cacheSync presence is the gate
   }, [api, cacheSync != null, retryLoad]);
 
+  // Any request that meets dormant mode (see dormant-reporting) shows the dormant panel.
+  useEffect(() => subscribeDormant((status) => setDormant(status)), []);
+
+  // While dormant, poll health until the server operates again, then reload.
+  useEffect(() => {
+    if (!dormant) return;
+    let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      try {
+        const health = await api.getHealth();
+        if (cancelled) return;
+        if (!health.dormant) {
+          setDormant(null);
+          setError(null);
+          if (!health.ready) {
+            setCacheSync(cacheSyncProgressFromHealth(health));
+          } else {
+            retryLoad();
+          }
+          return;
+        }
+        setDormant(health.dormant);
+      } catch {
+        /* keep the last dormant status; retry on the next tick */
+      }
+      if (!cancelled) {
+        timeoutId = setTimeout(() => {
+          void poll();
+        }, DORMANT_POLL_MS);
+      }
+    };
+    timeoutId = setTimeout(() => {
+      void poll();
+    }, DORMANT_POLL_MS);
+    return () => {
+      cancelled = true;
+      if (timeoutId != null) clearTimeout(timeoutId);
+    };
+    // Only start/stop when dormant mode begins or ends — not on every status update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dormant presence is the gate
+  }, [api, dormant != null, retryLoad]);
+
   const activeCorpus = corpora.find((c) => c.id === activeCorpusId) ?? null;
   const corpusReadonly = activeCorpus?.access === "readonly";
 
@@ -135,6 +193,7 @@ export function useCorpora(api: EditorApi) {
     error,
     cacheSync,
     setCacheSync,
+    dormant,
     setActiveCorpus,
     refreshWorkspace,
     refreshCorpora,

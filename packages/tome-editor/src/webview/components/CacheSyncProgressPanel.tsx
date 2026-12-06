@@ -30,6 +30,8 @@ function phaseLabel(phase?: string): string {
       return "Expanding relationships…";
     case "reconcile":
       return "Reconciling node bodies…";
+    case "load_extensions":
+      return "Loading extensions…";
     case "ready":
       return "Cache ready";
     default:

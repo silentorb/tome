@@ -5,7 +5,7 @@ import type {
   TomeGraphServices,
   ViewSortSpec,
 } from "tome-graph-interfaces";
-import type { CacheSyncPublicStatus } from "tome-service-interfaces";
+import type { CacheSyncPublicStatus, DormantStatus } from "tome-service-interfaces";
 import {
   getProfilingConfig,
   getProfilingStore,
@@ -85,6 +85,11 @@ export type ApiFetchHandler = ((req: Request) => Promise<Response>) & {
 export type CreateApiHandlerOptions = {
   getCacheSyncStatus?: () => CacheSyncPublicStatus;
   /**
+   * Non-null while the server is dormant (extensions failed to load). Gated routes then
+   * answer 503 `dormant`, and health reports `ready: false` with the details.
+   */
+  getDormantStatus?: () => DormantStatus | null;
+  /**
    * Session persistence for request identity. Defaults to an in-memory store.
    * Pass a custom store later (e.g. user SQL); omit only if tests need a fresh store instance.
    */
@@ -118,23 +123,30 @@ function cacheSyncingPayload(status: CacheSyncPublicStatus) {
   };
 }
 
+function dormantPayload(dormant: DormantStatus) {
+  return { error: "dormant" as const, dormant };
+}
+
 function healthPayload(
   status: CacheSyncPublicStatus | undefined,
   principal: Principal | null,
+  dormant: DormantStatus | null,
 ) {
   if (!status) {
     return {
       ok: true as const,
-      ready: true as const,
+      ready: dormant === null,
       syncing: false as const,
       principal,
+      ...(dormant ? { dormant } : {}),
     };
   }
   return {
     ok: true as const,
-    ready: status.ready,
+    ready: status.ready && dormant === null,
     syncing: status.syncing,
     principal,
+    ...(dormant ? { dormant } : {}),
     ...(status.phase != null ? { phase: status.phase } : {}),
     ...(status.progress != null ? { progress: status.progress } : {}),
     ...(status.current != null ? { current: status.current } : {}),
@@ -162,6 +174,7 @@ export function createApiHandler(
 ): ApiFetchHandler {
   const settingsStore = userSettingsStore;
   const getCacheSyncStatus = options?.getCacheSyncStatus;
+  const getDormantStatus = options?.getDormantStatus;
   const sessionStore = options?.sessionStore ?? new InMemorySessionStore();
   const getAuthenticationProvider = options?.getAuthenticationProvider;
   const getAuthorizer = options?.getAuthorizer ?? defaultAuthorizerGetter;
@@ -186,6 +199,7 @@ export function createApiHandler(
             getAuthenticationProvider,
             getAuthorizer,
             validateAccountNodeId,
+            getDormantStatus,
           ),
         );
       } catch (err) {
@@ -218,6 +232,7 @@ export function createApiHandler(
               getAuthenticationProvider,
               getAuthorizer,
               validateAccountNodeId,
+              getDormantStatus,
             ),
           );
           // Mutable attrs bag — status is set before the span's finally records.
@@ -248,8 +263,14 @@ async function dispatchApiRequest(
   getAuthenticationProvider: CreateApiHandlerOptions["getAuthenticationProvider"],
   getAuthorizer: () => Authorizer,
   validateAccountNodeId?: CreateApiHandlerOptions["validateAccountNodeId"],
+  getDormantStatus?: CreateApiHandlerOptions["getDormantStatus"],
 ): Promise<Response> {
       const syncStatus = getCacheSyncStatus?.();
+      const dormant = getDormantStatus?.() ?? null;
+      // Sign-in needs the authentication provider: while it is what failed, sign-in
+      // routes report dormant mode too instead of acting as if auth were unconfigured.
+      const authenticationDormant =
+        dormant?.failures.some((failure) => failure.stage === "authentication") ?? false;
 
       const forbiddenIfImpDenied = async (
         graph: unknown,
@@ -276,7 +297,7 @@ async function dispatchApiRequest(
       };
 
       if (path === "/api/health") {
-        return json(healthPayload(syncStatus, getRequestPrincipal()));
+        return json(healthPayload(syncStatus, getRequestPrincipal(), dormant));
       }
 
       if (path === "/api/me" && req.method === "GET") {
@@ -284,6 +305,7 @@ async function dispatchApiRequest(
       }
 
       if (path === "/api/auth/login" && req.method === "GET") {
+        if (authenticationDormant && dormant) return json(dormantPayload(dormant), 503);
         const provider = getAuthenticationProvider?.() ?? null;
         if (!provider) {
           return json({ error: "authentication_not_configured" }, 404);
@@ -292,6 +314,7 @@ async function dispatchApiRequest(
       }
 
       if (path === "/api/auth/callback" && req.method === "GET") {
+        if (authenticationDormant && dormant) return json(dormantPayload(dormant), 503);
         const provider = getAuthenticationProvider?.() ?? null;
         if (!provider) {
           return json({ error: "authentication_not_configured" }, 404);
@@ -385,6 +408,10 @@ async function dispatchApiRequest(
 
       if (syncStatus && !syncStatus.ready) {
         return json(cacheSyncingPayload(syncStatus), 503);
+      }
+
+      if (dormant) {
+        return json(dormantPayload(dormant), 503);
       }
 
       if (path === "/api/home") {
