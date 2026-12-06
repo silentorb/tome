@@ -33,7 +33,7 @@ Workbench agents change lockfiles often; forcing an image rebuild each time is t
 ## Behavior / pipeline
 
 ```
-install-runtime.sh ──► Dockerfile.base
+install-runtime.sh ──► Dockerfile.base  (workbench local server runtime)
                    └─► Dockerfile.dev  (workbench Compose)
 
 install-runtime.sh ──► Dockerfile.release (base stage)
@@ -47,6 +47,17 @@ ensure-deps-release.sh + entrypoint-release.sh ──► GHCR image
 2. Source + `tome-node-modules` volume are bind-mounted.
 3. `scripts/dev-start.sh` → `scripts/ensure-node-modules.sh` → `docker/ensure-deps-dev.sh` → `bun install --frozen-lockfile` → symlink `imp-ts/node_modules` to tome’s tree and drop dangling per-package Imp `node_modules` links (sibling installs such as `tome-neo4j` can point into an unmounted `.bun` store) → `editor:dev`.
 4. Ports **5173** (Vite) and **3847** (API).
+
+### Local server (workbench)
+
+The workbench's local Tome server (`silentorb-workbench/scripts/tome`, published by `scripts/tome-publish`) runs **published builds**, not the live source:
+
+1. Copy the tome, imp-ts and imp-graph-view working trees into a build folder.
+2. Run `bake-deps.sh` there in the `Dockerfile.base` image, with the trees at `/opt/<repo>`.
+3. Make the links it writes relative.
+4. Smoke-test the API.
+
+This makes `Dockerfile.base`, `install-runtime.sh` and `bake-deps.sh` a contract with the workbench. Keep `bake-deps.sh` working against plain source trees (env `TOME_ROOT` / `IMP_ROOT` / `IMP_GRAPH_VIEW_ROOT`), and keep `Dockerfile.base` buildable from the tome tree alone.
 
 ### Release (GHCR)
 

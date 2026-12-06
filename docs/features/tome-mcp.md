@@ -37,7 +37,7 @@ Hand-rolled, tools-only MCP (no SDK dependency): `src/protocol.ts` dispatches JS
 
 ## Run
 
-- Workbench: `scripts/tome-mcp` (from the WSL host or the agent container). It starts the agent container and the inner `tome` service when needed (never recreates them), sends all their output to stderr, then runs `bun packages/tome-mcp/src/main.ts`.
+- Workbench: `scripts/tome-mcp`. From the WSL host (Claude Desktop) it uses the **local** Tome server (`scripts/tome`), starting it if needed, and runs `bun packages/tome-mcp/src/main.ts` inside that container, from the build it serves. In the agent container it uses the inner `tome` dev service instead. Both send all other output to stderr.
 - Elsewhere: `bun packages/tome-mcp/src/main.ts` with a Tome API reachable at `TOME_API_URL`.
 
 ### Claude Desktop (Windows, WSL workbench)
